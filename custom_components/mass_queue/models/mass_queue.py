@@ -1,0 +1,138 @@
+"""Models for Mass Queue controllers and components."""
+
+from music_assistant_models.enums import PlayerFeature, PlayerType  # noqa: TC002
+from music_assistant_models.player import Player  # noqa: TC002
+from music_assistant_models.player_queue import PlayerQueue  # noqa: TC002
+from music_assistant_models.queue_item import QueueItem  # noqa: TC002
+from pydantic import BaseModel, computed_field
+
+from .media_item import QueueItemRecord  # noqa: TC001
+
+
+class PlayerUpdatedDetails(BaseModel):
+    """Model for a response on what items were updated for a player."""
+
+    source: bool = True
+    uri: bool = True
+    group_members: bool = True
+    availability: bool = True
+
+    @property
+    def any(self) -> bool:
+        """Returns True if anything was updated."""
+        return self.source or self.uri or self.group_members or self.availability
+
+
+class QueueUpdatedDetails(BaseModel):
+    """Model for a response on what items were updated for a queue."""
+
+    items: bool = True
+    index: bool = True
+    queue_item_id: bool = True
+
+    @property
+    def any(self) -> bool:
+        """Returns True if anything was updated."""
+        return self.items or self.index or self.queue_item_id
+
+
+class MediaURI(BaseModel):
+    """Model to convert a MA media URI into its components."""
+
+    uri: str
+
+    @computed_field
+    @property
+    def provider(self) -> str:
+        """Return the provider."""
+        return self.uri.split("://")[0]
+
+    @computed_field
+    @property
+    def media_type(self) -> str:
+        """Return the provider."""
+        _, media_path = self.uri.split("://")
+        return media_path.split("/")[0]
+
+    @computed_field
+    @property
+    def item_id(self) -> str:
+        """Return the provider."""
+        _, media_path = self.uri.split("://")
+        return media_path.split("/")[-1]
+
+
+class ControllerPlayer(BaseModel, arbitrary_types_allowed=True):
+    """Model for a player stored by the Player Controller."""
+
+    player_id: str
+    active_queue_id: str | None
+    player_data: Player | None
+
+
+class ControllerQueue(BaseModel, arbitrary_types_allowed=True):
+    """Model for a queue stored by the Queue Controller."""
+
+    queue_id: str
+    queue_data: PlayerQueue | None
+    queue_items: list[QueueItem] | None
+    processed_queue_items: list[QueueItemRecord]
+
+
+class EntityInfoConnectionInformation(BaseModel):
+    """Model for the connection information on EntityInfoResponse."""
+
+    configuration_url: str | None
+    url: str | None
+
+
+class EntityInfoEntriesInformation(BaseModel):
+    """Model for the entries information on EntityInfoResponse."""
+
+    music_assistant: str
+    mass_queue: str
+
+
+class EntityInfoServerConnectionInformation(BaseModel):
+    """Model for the connection information of the server property on EntityInfoResponse."""
+
+    url: str | None
+    websocket: str
+
+
+class EntityInfoServerInformation(BaseModel):
+    """Model for the server information on EntityInfoResponse."""
+
+    connection: EntityInfoServerConnectionInformation
+
+
+class EntityInfoResponse(BaseModel):
+    """Model for the response to an entity info request."""
+
+    available: bool
+    can_group_with: list[str]
+    connection: EntityInfoConnectionInformation
+    entries: EntityInfoEntriesInformation
+    features: list[PlayerFeature]
+    manufacturer: str | None
+    model: str | None
+    name: str
+    player_id: str
+    provider: str
+    queue_id: str | None
+    server: EntityInfoServerInformation
+    synced_to: str | None
+    type: PlayerType
+
+
+class QueueInfoResponse(BaseModel):
+    """Model for the response to a queue info request."""
+
+    autoplay_enabled: bool
+    crossfade_enabled: bool
+    display_name: str
+    ended: bool
+    flow_mode: bool
+    playback_speed: float
+    smart_fades_active: bool
+    smart_shuffle_active: bool

@@ -1,9 +1,9 @@
-# ty:ignore[unresolved-import]
 """Config flow for integration."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+import logging
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlencode
 
 import voluptuous as vol
@@ -38,7 +38,6 @@ from .const import (
     CONF_TOKEN,
     DOMAIN,
     HASSIO_DISCOVERY_SCHEMA_VERSION,
-    LOGGER,
 )
 
 if TYPE_CHECKING:
@@ -47,6 +46,8 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.service_info.hassio import HassioServiceInfo
     from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_URL = "http://mass.local:8095"
 DEFAULT_TITLE = "Music Assistant Queue Items"
@@ -70,11 +71,7 @@ def _parse_zeroconf_server_info(properties: dict[str, str]) -> ServerInfoMessage
 
 def get_manual_schema(user_input: dict[str, Any] | None) -> vol.Schema:
     """Return a schema for the manual step."""
-    default_url = (
-        user_input.get(CONF_URL, DEFAULT_URL)
-        if type(user_input) is dict
-        else DEFAULT_URL
-    )
+    default_url = user_input.get(CONF_URL, DEFAULT_URL) if type(user_input) is dict else DEFAULT_URL
     return vol.Schema(
         {
             vol.Required(CONF_URL, default=default_url): str,
@@ -127,7 +124,7 @@ class MusicAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
             except InvalidServerVersion:
                 errors["base"] = "invalid_server_version"
             except MusicAssistantClientException:
-                LOGGER.exception("Unexpected exception")
+                logger.exception("Unexpected exception")
                 errors["base"] = "unknown"
             else:
                 self.server_info = server_info
@@ -152,7 +149,7 @@ class MusicAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
 
         form = get_manual_schema(user_input)
         schema = self.add_suggested_values_to_schema(
-            form,
+            form,  # ty: ignore[invalid-argument-type]
             suggested_values,
         )
         return self.async_show_form(
@@ -183,7 +180,7 @@ class MusicAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
         except InvalidServerVersion:
             return self.async_abort(reason="invalid_server_version")
         except MusicAssistantClientException:
-            LOGGER.exception("Unexpected exception during add-on discovery")
+            logger.exception("Unexpected exception during add-on discovery")
             return self.async_abort(reason="unknown")
 
         if not server_info.onboard_done:
@@ -240,19 +237,19 @@ class MusicAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
         try:
             # Parse zeroconf properties (strings) to ServerInfoMessage
             server_info = _parse_zeroconf_server_info(discovery_info.properties)
-        except (LookupError, KeyError, ValueError):
+        except LookupError, KeyError, ValueError:
             return self.async_abort(reason="invalid_discovery_info")
 
         if server_info.schema_version >= HASSIO_DISCOVERY_SCHEMA_VERSION:
             # Ignore servers running as Home Assistant add-on
             # (they should be discovered through hassio discovery instead)
             if server_info.homeassistant_addon:
-                LOGGER.debug("Ignoring add-on server in zeroconf discovery")
+                logger.debug("Ignoring add-on server in zeroconf discovery")
                 return self.async_abort(reason="already_discovered_addon")
 
             # Ignore servers that have not completed onboarding yet
             if not server_info.onboard_done:
-                LOGGER.debug("Ignoring server that hasn't completed onboarding")
+                logger.debug("Ignoring server that hasn't completed onboarding")
                 return self.async_abort(reason="server_not_ready")
 
         self.url = server_info.base_url
@@ -262,7 +259,7 @@ class MusicAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured(updates={CONF_URL: self.url})
 
         try:
-            await _get_server_info(self.hass, self.url)
+            await _get_server_info(self.hass, cast("str", self.url))
         except CannotConnect:
             return self.async_abort(reason="cannot_connect")
 
@@ -351,24 +348,24 @@ class MusicAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
         session = aiohttp_client.async_get_clientsession(self.hass)
 
         try:
-            LOGGER.debug("Creating long-lived token")
+            logger.debug("Creating long-lived token")
             long_lived_token = await create_long_lived_token(
                 self.url,
                 self.token,
                 "Home Assistant",
                 aiohttp_session=session,
             )
-            LOGGER.debug("Successfully created long-lived token")
-        except (TimeoutError, CannotConnect):
+            logger.debug("Successfully created long-lived token")
+        except TimeoutError, CannotConnect:
             return self.async_abort(reason="cannot_connect")
-        except (AuthenticationFailed, InvalidToken) as err:
-            LOGGER.error("Authentication failed: %s", err)
+        except (AuthenticationFailed, InvalidToken):
+            logger.exception("Authentication failed:")
             return self.async_abort(reason="auth_failed")
-        except InvalidServerVersion as err:
-            LOGGER.error("Invalid server version: %s", err)
+        except InvalidServerVersion:
+            logger.exception("Invalid server version:")
             return self.async_abort(reason="invalid_server_version")
         except MusicAssistantClientException:
-            LOGGER.exception("Unexpected exception during connection test")
+            logger.exception("Unexpected exception during connection test")
             return self.async_abort(reason="unknown")
 
         if self.source == SOURCE_REAUTH:
@@ -403,10 +400,10 @@ class MusicAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_abort(reason="cannot_connect")
             except InvalidServerVersion:
                 return self.async_abort(reason="invalid_server_version")
-            except (AuthenticationFailed, InvalidToken):
+            except AuthenticationFailed, InvalidToken:
                 errors["base"] = "auth_failed"
             except MusicAssistantClientException:
-                LOGGER.exception("Unexpected exception during manual auth")
+                logger.exception("Unexpected exception during manual auth")
                 return self.async_abort(reason="unknown")
             else:
                 if self.source == SOURCE_REAUTH:
@@ -422,7 +419,7 @@ class MusicAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="auth_manual",
-            data_schema=vol.Schema({vol.Required(CONF_TOKEN): str}),
+            data_schema=vol.Schema({vol.Required(CONF_TOKEN): str}),  # ty: ignore[invalid-argument-type]
             description_placeholders={"url": self.url},
             errors=errors,
         )
@@ -459,7 +456,7 @@ class MusicAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
         config_entry: ConfigEntry,
     ) -> OptionsFlowHandler:
         """Gets the options flow for this handler."""
-        LOGGER.debug("Starting options flow.")
+        logger.debug("Starting options flow.")
         return OptionsFlowHandler(config_entry)
 
 
@@ -477,11 +474,12 @@ class OptionsFlowHandler(OptionsFlowWithReload):
     async def async_step_init(self, user_input=None) -> ConfigFlowResult:
         """Manage options."""
         if user_input is not None:
-            LOGGER.debug("User input is not none, submitting data")
+            logger.debug("User input is not none, submitting data")
             entry = self.async_create_entry(data=self.config_entry.options | user_input)
-            LOGGER.debug(f"Created entry {entry} ({dir(entry)})")
+            msg = f"Created entry {entry} ({dir(entry)})"
+            logger.debug(msg)
             return entry
-        LOGGER.debug("User input is none, showing form...")
+        logger.debug("User input is none, showing form...")
         default_download = self._download_local
         data_schema = vol.Schema(
             {
@@ -490,5 +488,5 @@ class OptionsFlowHandler(OptionsFlowWithReload):
         )
         return self.async_show_form(
             step_id="init",
-            data_schema=data_schema,
+            data_schema=data_schema,  # ty: ignore[invalid-argument-type]
         )

@@ -1,23 +1,25 @@
-# ty:ignore[unresolved-import]
-"""Service actions for mass_queue."""
+"""Mass Queue Services."""
 
-from __future__ import annotations
+import logging
 
-from homeassistant.core import (
-    ServiceCall,
-    SupportsResponse,
-    callback,
-)
+from homeassistant.core import ServiceCall, ServiceResponse, SupportsResponse, callback
+from homeassistant.exceptions import ServiceValidationError
 
 from .const import (
-    ATTR_CONFIG_ENTRY_ID,
-    ATTR_PLAYER_ENTITY,
+    ATTR_COMMAND,
+    ATTR_DATA,
+    ATTR_LIMIT,
+    ATTR_LIMIT_AFTER,
+    ATTR_LIMIT_BEFORE,
+    ATTR_OFFSET,
     ATTR_PLAYLIST_ID,
     ATTR_POSITIONS_TO_REMOVE,
-    ATTR_QUEUE_ITEM_ID,
-    ATTR_URI,
+    ATTR_PROVIDERS,
+    ATTR_SKIP_SECONDS,
+    ATTR_VOLUME_LEVEL,
+    DEFAULT_QUEUE_ITEMS_LIMIT,
+    DEFAULT_QUEUE_ITEMS_OFFSET,
     DOMAIN,
-    LOGGER,
     SERVICE_CLEAR_QUEUE_FROM_HERE,
     SERVICE_GET_ALBUM,
     SERVICE_GET_ALBUM_TRACKS,
@@ -44,34 +46,24 @@ from .const import (
     SERVICE_REMOVE_PLAYLIST_TRACKS,
     SERVICE_REMOVE_QUEUE_ITEM,
     SERVICE_SEND_COMMAND,
-    SERVICE_SET_AUTOPLAY,
-    SERVICE_SET_CROSSFADE,
     SERVICE_SET_GROUP_VOLUME,
     SERVICE_SKIP,
     SERVICE_UNFAVORITE_CURRENT_ITEM,
 )
 from .schemas import (
-    CLEAR_QUEUE_FROM_HERE_SERVICE_SCHEMA,
-    GET_DATA_SERVICE_SCHEMA,
-    GET_GROUP_VOLUME_SERVICE_SCHEMA,
-    GET_PODCAST_EPISODES_SERVICE_SCHEMA,
     GET_RECOMMENDATIONS_SERVICE_SCHEMA,
-    GET_TRACKS_SERVICE_SCHEMA,
-    MOVE_QUEUE_ITEM_DOWN_SERVICE_SCHEMA,
-    MOVE_QUEUE_ITEM_NEXT_SERVICE_SCHEMA,
-    MOVE_QUEUE_ITEM_UP_SERVICE_SCHEMA,
-    PLAY_QUEUE_ITEM_SERVICE_SCHEMA,
-    PLAYER_QUEUE_SKIP_SERVICE_SCHEMA,
+    PLAYER_SKIP_SERVICE_SCHEMA,
     QUEUE_ITEMS_SERVICE_SCHEMA,
     REMOVE_PLAYLIST_TRACKS_SERVICE_SCHEMA,
-    REMOVE_QUEUE_ITEM_SERVICE_SCHEMA,
     SEND_COMMAND_SERVICE_SCHEMA,
-    SET_AUTOPLAY_SERVICE_SCHEMA,
-    SET_CROSSFADE_SERVICE_SCHEMA,
+    SERVICE_SCHEMA_PLAYER_ONLY,
+    SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
+    SERVICE_SCHEMA_URI_WITH_CONFIG,
     SET_GROUP_VOLUME_SERVICE_SCHEMA,
-    UNFAVORITE_CURRENT_ITEM_SERVICE_SCHEMA,
 )
-from .utils import get_entity_actions_controller, process_recommendations
+from .utils import ensure_config_entry_id, ensure_entity_id, ensure_queue_item_id, ensure_uri, get_actions_controller
+
+logger = logging.getLogger(__name__)
 
 
 @callback
@@ -86,37 +78,45 @@ def register_actions(hass) -> None:
     )
     hass.services.async_register(
         DOMAIN,
+        SERVICE_REMOVE_QUEUE_ITEM,
+        remove_queue_item,
+        schema=SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
+        supports_response=SupportsResponse.NONE,
+    )
+    hass.services.async_register(
+        DOMAIN,
         SERVICE_MOVE_QUEUE_ITEM_DOWN,
         move_queue_item_down,
-        schema=MOVE_QUEUE_ITEM_DOWN_SERVICE_SCHEMA,
+        schema=SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
         supports_response=SupportsResponse.NONE,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_MOVE_QUEUE_ITEM_NEXT,
         move_queue_item_next,
-        schema=MOVE_QUEUE_ITEM_NEXT_SERVICE_SCHEMA,
+        schema=SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
         supports_response=SupportsResponse.NONE,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_MOVE_QUEUE_ITEM_UP,
         move_queue_item_up,
-        schema=MOVE_QUEUE_ITEM_UP_SERVICE_SCHEMA,
+        schema=SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
+        supports_response=SupportsResponse.NONE,
+    )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SKIP,
+        skip,
+        schema=PLAYER_SKIP_SERVICE_SCHEMA,
         supports_response=SupportsResponse.NONE,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_PLAY_QUEUE_ITEM,
         play_queue_item,
-        schema=PLAY_QUEUE_ITEM_SERVICE_SCHEMA,
-        supports_response=SupportsResponse.NONE,
-    )
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_REMOVE_QUEUE_ITEM,
-        remove_queue_item,
-        schema=REMOVE_QUEUE_ITEM_SERVICE_SCHEMA,
+        schema=SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
         supports_response=SupportsResponse.NONE,
     )
     hass.services.async_register(
@@ -130,7 +130,7 @@ def register_actions(hass) -> None:
         DOMAIN,
         SERVICE_UNFAVORITE_CURRENT_ITEM,
         unfavorite_current_item,
-        schema=UNFAVORITE_CURRENT_ITEM_SERVICE_SCHEMA,
+        schema=SERVICE_SCHEMA_PLAYER_ONLY,
         supports_response=SupportsResponse.NONE,
     )
     hass.services.async_register(
@@ -140,11 +140,12 @@ def register_actions(hass) -> None:
         schema=GET_RECOMMENDATIONS_SERVICE_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
+
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_GROUP_VOLUME,
         get_group_volume,
-        schema=GET_GROUP_VOLUME_SERVICE_SCHEMA,
+        schema=SERVICE_SCHEMA_PLAYER_ONLY,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
@@ -156,100 +157,72 @@ def register_actions(hass) -> None:
     )
     hass.services.async_register(
         DOMAIN,
-        SERVICE_CLEAR_QUEUE_FROM_HERE,
-        clear_queue_from_here,
-        schema=CLEAR_QUEUE_FROM_HERE_SERVICE_SCHEMA,
-        supports_response=SupportsResponse.NONE,
-    )
-    hass.services.async_register(
-        DOMAIN,
         SERVICE_GET_PLAYLIST_TRACKS,
         get_playlist_tracks,
-        schema=GET_TRACKS_SERVICE_SCHEMA,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_ALBUM_TRACKS,
         get_album_tracks,
-        schema=GET_TRACKS_SERVICE_SCHEMA,
-        supports_response=SupportsResponse.ONLY,
-    )
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_GET_ARTIST_TOP_ALBUMS,
-        get_artist_top_albums,
-        schema=GET_TRACKS_SERVICE_SCHEMA,
-        supports_response=SupportsResponse.ONLY,
-    )
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_GET_ARTIST_ALBUMS,
-        get_artist_albums,
-        schema=GET_TRACKS_SERVICE_SCHEMA,
-        supports_response=SupportsResponse.ONLY,
-    )
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_GET_ARTIST_TOP_TRACKS,
-        get_artist_top_tracks,
-        schema=GET_TRACKS_SERVICE_SCHEMA,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_ARTIST_TRACKS,
         get_artist_tracks,
-        schema=GET_TRACKS_SERVICE_SCHEMA,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_PODCAST_EPISODES,
         get_podcast_episodes,
-        schema=GET_PODCAST_EPISODES_SERVICE_SCHEMA,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_ALBUM,
-        get_album,
-        schema=GET_DATA_SERVICE_SCHEMA,
+        get_album_details,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_ARTIST,
-        get_artist,
-        schema=GET_DATA_SERVICE_SCHEMA,
+        get_artist_details,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_PLAYLIST,
-        get_playlist,
-        schema=GET_DATA_SERVICE_SCHEMA,
-        supports_response=SupportsResponse.ONLY,
-    )
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_GET_DYNAMIC_PLAYLIST,
-        get_dynamic_playlist,
-        schema=GET_DATA_SERVICE_SCHEMA,
-        supports_response=SupportsResponse.ONLY,
-    )
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_GET_DYNAMIC_PLAYLIST_TRACKS,
-        get_dynamic_playlist_tracks,
-        schema=GET_DATA_SERVICE_SCHEMA,
+        get_playlist_details,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_PODCAST,
-        get_podcast,
-        schema=GET_DATA_SERVICE_SCHEMA,
+        get_podcast_details,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_SIMILAR_TRACKS,
+        get_similar_tracks,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_SIMILAR_ARTISTS,
+        get_similar_artists,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
@@ -257,358 +230,349 @@ def register_actions(hass) -> None:
         SERVICE_REMOVE_PLAYLIST_TRACKS,
         remove_playlist_tracks,
         schema=REMOVE_PLAYLIST_TRACKS_SERVICE_SCHEMA,
-        supports_response=SupportsResponse.NONE,
-    )
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_SKIP,
-        skip,
-        schema=PLAYER_QUEUE_SKIP_SERVICE_SCHEMA,
-        supports_response=SupportsResponse.NONE,
-    )
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_GET_SIMILAR_TRACKS,
-        get_similar_tracks,
-        schema=GET_TRACKS_SERVICE_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
-        SERVICE_GET_SIMILAR_ARTISTS,
-        get_similar_artists,
-        schema=GET_TRACKS_SERVICE_SCHEMA,
+        SERVICE_CLEAR_QUEUE_FROM_HERE,
+        clear_queue_from_here,
+        schema=SERVICE_SCHEMA_PLAYER_ONLY,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
-        SERVICE_SET_AUTOPLAY,
-        set_autoplay,
-        schema=SET_AUTOPLAY_SERVICE_SCHEMA,
-        supports_response=SupportsResponse.NONE,
+        SERVICE_GET_ARTIST_TOP_TRACKS,
+        get_artist_top_tracks,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
-        SERVICE_SET_CROSSFADE,
-        set_crossfade,
-        schema=SET_CROSSFADE_SERVICE_SCHEMA,
-        supports_response=SupportsResponse.NONE,
+        SERVICE_GET_ARTIST_TOP_ALBUMS,
+        get_artist_top_albums,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_ARTIST_ALBUMS,
+        get_artist_albums,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_DYNAMIC_PLAYLIST,
+        get_dynamic_playlist,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_DYNAMIC_PLAYLIST_TRACKS,
+        get_dynamic_playlist_tracks,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        supports_response=SupportsResponse.ONLY,
     )
 
 
-async def get_queue_items(call: ServiceCall):
-    """Service wrapper to get queue items."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    return await actions.get_queue_items(call)
+async def send_command(call: ServiceCall) -> ServiceResponse:
+    """Send a command to Music Assistant and receive back the data if present."""
+    config_entry_id = ensure_config_entry_id(call)
+    command = call.data.get(ATTR_COMMAND)
+    data = call.data.get(ATTR_DATA, {})
+    if not isinstance(command, str):
+        msg = f"Expected string for command, received {type(command)}"
+        raise ServiceValidationError(msg)
+    if not isinstance(data, dict):
+        msg = f"Expected dict for data, received {type(data)}"
+        raise ServiceValidationError(msg)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.send_command(command=command, data=data)
+    if result:
+        return {"result": result}
+    return None
 
 
-async def move_queue_item_down(call: ServiceCall):
-    """Service wrapper to move queue item down."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    return await actions.move_queue_item_down(call)
+async def get_queue_items(call: ServiceCall) -> dict:
+    """Retrieve a player queue's items."""
+    entity_id = ensure_entity_id(call)
+    limit = call.data.get(ATTR_LIMIT, DEFAULT_QUEUE_ITEMS_LIMIT)
+    offset = call.data.get(ATTR_OFFSET, DEFAULT_QUEUE_ITEMS_OFFSET)
+    limit_before = call.data.get(ATTR_LIMIT_BEFORE, 0)
+    limit_after = call.data.get(ATTR_LIMIT_AFTER, 0)
+    msg = f"Got request to get queue items for entity {entity_id}"
+    logger.debug(msg)
+    msg = f"Limit: {limit}, Offset: {offset}, Limit before: {limit_before}, Limit After {limit_after}"
+    logger.debug(msg)
+
+    assert entity_id
+    actions = get_actions_controller(entity_id=entity_id)
+    queue_items = actions.get_queue_items(
+        limit=limit,
+        offset=offset,
+        limit_before=limit_before,
+        limit_after=limit_after,
+        entity_id=entity_id,
+    )
+    msg = f"Got queue items: {len(queue_items)}"
+    dumped = [item.model_dump() for item in queue_items]
+    return {entity_id: dumped}
 
 
-async def move_queue_item_next(call: ServiceCall):
-    """Service wrapper to move queue item next."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    return await actions.move_queue_item_next(call)
+async def remove_queue_item(call: ServiceCall) -> None:
+    """Remove a single queue item."""
+    entity_id = ensure_entity_id(call)
+    queue_item_id = ensure_queue_item_id(call)
+    actions = get_actions_controller(entity_id=entity_id)
+    await actions.remove_queue_item(entity_id=entity_id, queue_item_id=queue_item_id)
 
 
-async def move_queue_item_up(call: ServiceCall):
-    """Service wrapper to move queue item up."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    return await actions.move_queue_item_up(call)
+async def move_queue_item_up(call: ServiceCall) -> None:
+    """Move a single queue item up one spot in the queue."""
+    entity_id = ensure_entity_id(call)
+    queue_item_id = ensure_queue_item_id(call)
+    actions = get_actions_controller(entity_id=entity_id)
+    await actions.move_queue_item_up(entity_id=entity_id, queue_item_id=queue_item_id)
 
 
-async def play_queue_item(call: ServiceCall):
-    """Service wrapper to play a queue item."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    return await actions.play_queue_item(call)
+async def move_queue_item_down(call: ServiceCall) -> None:
+    """Move a single queue item up one spot in the queue."""
+    entity_id = ensure_entity_id(call)
+    actions = get_actions_controller(entity_id=entity_id)
+    queue_item_id = ensure_queue_item_id(call)
+    await actions.move_queue_item_down(entity_id=entity_id, queue_item_id=queue_item_id)
 
 
-async def remove_queue_item(call: ServiceCall):
-    """Service wrapper to remove a queue item."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    return await actions.remove_queue_item(call)
+async def move_queue_item_next(call: ServiceCall) -> None:
+    """Move a single queue item up one spot in the queue."""
+    entity_id = ensure_entity_id(call)
+    queue_item_id = ensure_queue_item_id(call)
+    actions = get_actions_controller(entity_id=entity_id)
+    await actions.move_queue_item_next(entity_id=entity_id, queue_item_id=queue_item_id)
 
 
-async def send_command(call: ServiceCall):
-    """Service wrapper to send command to Music Assistant."""
-    entry_id = call.data[ATTR_CONFIG_ENTRY_ID]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(entry_id)
-    actions = entry.runtime_data.actions
-    return await actions.send_command(call)
+async def skip(call: ServiceCall) -> None:
+    """Skip forwards/backwards by X seconds."""
+    entity_id = ensure_entity_id(call)
+    skip_seconds = call.data.get(ATTR_SKIP_SECONDS)
+    actions = get_actions_controller(entity_id=entity_id)
+    if not skip_seconds or not isinstance(skip_seconds, int):
+        msg = f"Expected `int` for skip_seconds, received {type(skip_seconds)}"
+        raise ServiceValidationError(msg)
+    await actions.skip(entity_id=entity_id, seconds=skip_seconds)
 
 
-async def unfavorite_current_item(call: ServiceCall):
-    """Service wrapper to unfavorite currently playing item."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    await actions.unfavorite_item(call)
+async def play_queue_item(call: ServiceCall) -> None:
+    """Play the specified queue item."""
+    entity_id = ensure_entity_id(call)
+    queue_item_id = ensure_queue_item_id(call)
+    actions = get_actions_controller(entity_id=entity_id)
+    await actions.play_queue_item(entity_id=entity_id, queue_item_id=queue_item_id)
 
 
-async def get_recommendations(call: ServiceCall):
-    """Service wrapper to get recommendations from providers."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    result = await actions.get_recommendations(call)
-    return {"response": process_recommendations(result)}
+async def unfavorite_current_item(call: ServiceCall) -> None:
+    """Unfavorite the currently playing item."""
+    entity_id = ensure_entity_id(call)
+    actions = get_actions_controller(entity_id=entity_id)
+    await actions.unfavorite_current_item(entity_id=entity_id)
 
 
-async def get_group_volume(call: ServiceCall):
-    """Service wrapper to get grouped volume."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    result = await actions.get_group_volume(call)
-    return {"volume_level": result}
+async def get_recommendations(call: ServiceCall) -> dict:
+    """Get recommendations from various providers."""
+    entity_id = ensure_entity_id(call)
+    providers = call.data.get(ATTR_PROVIDERS)
+    actions = get_actions_controller(entity_id=entity_id)
+    recommendations = await actions.get_recommendations(providers=providers)
+    dumped = [rec.model_dump() for rec in recommendations]
+    return {"response": dumped}
 
 
-async def set_group_volume(call: ServiceCall):
-    """Service wrapper to set grouped volume."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    await actions.set_group_volume(call)
+async def get_group_volume(call: ServiceCall) -> dict:
+    """Get the volume for a player group."""
+    entity_id = ensure_entity_id(call)
+    actions = get_actions_controller(entity_id=entity_id)
+    volume = await actions.get_group_volume(entity_id=entity_id)
+    return {"volume_level": volume}
 
 
-def filter_queue_after(queue, current_idx):
-    """Returns all items after the current active track."""
-    if current_idx == len(queue):
-        return []
-    return queue[current_idx + 1 :]
+async def set_group_volume(call: ServiceCall) -> None:
+    """Set the volume for a player group."""
+    entity_id = ensure_entity_id(call)
+    volume = call.data.get(ATTR_VOLUME_LEVEL)
+    if not isinstance(volume, int):
+        msg = f"Expected `int` for volume level, got {type(volume)}"
+        raise ServiceValidationError(msg)
+    actions = get_actions_controller(entity_id=entity_id)
+    await actions.set_group_volume(entity_id=entity_id, volume_level=volume)
 
 
-async def clear_queue_from_here(call: ServiceCall):
-    """Service wrapper to clear queue from point."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    current_idx = await actions.get_queue_index(entity_id)
-    LOGGER.debug(f"Current Index: {current_idx}")
-    queue_id = actions.get_queue_id(entity_id)
-    LOGGER.debug(f"Queue ID: {queue_id}")
-    queue = actions._controller.queues.get(queue_id)
-    LOGGER.debug(f"Queue length: {len(queue)}")
-    client = actions._client
-    if len(queue) == current_idx:
-        return
-    items = queue[current_idx + 1 :]
-    LOGGER.debug(f"Filtered length: {len(items)}")
-    LOGGER.debug(f"First item to remove {items[0]}")
-    LOGGER.debug(f"Last item to remove {items[-1]}")
-    for item in items:
-        queue_item_id = item[ATTR_QUEUE_ITEM_ID]
-        await client.player_queues.queue_command_delete(queue_id, queue_item_id)
+async def get_playlist_tracks(call: ServiceCall) -> dict:
+    """Retrieve the tracks from a playlist."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_playlist_tracks(playlist_uri=uri)
+    dumped = [track.model_dump() for track in result]
+    return {"tracks": dumped}
 
 
-async def get_album_tracks(call: ServiceCall):
-    """Gets all tracks in an album."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
+async def get_album_tracks(call: ServiceCall) -> dict:
+    """Retrieve the tracks on an album."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_album_tracks(album_uri=uri)
+    dumped = [track.model_dump() for track in result]
+    return {"tracks": dumped}
+
+
+async def get_artist_tracks(call: ServiceCall) -> dict:
+    """Retrieve the tracks for an artist."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_artist_tracks(artist_uri=uri)
+    dumped = [track.model_dump() for track in result]
+    return {"tracks": dumped}
+
+
+async def get_podcast_episodes(call: ServiceCall) -> dict:
+    """Retrieve episodes for a podcast."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_podcast_episodes(podcast_uri=uri)
+    dumped = [track.model_dump() for track in result]
+    return {"episodes": dumped}
+
+
+async def get_album_details(call: ServiceCall) -> dict:
+    """Retrieve details for an album."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_album(album_uri=uri)
+    return result.to_dict()
+
+
+async def get_artist_details(call: ServiceCall) -> dict:
+    """Retrieve details for an artist."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_artist(artist_uri=uri)
+    return result.to_dict()
+
+
+async def get_playlist_details(call: ServiceCall) -> dict:
+    """Retrieve details for a playlist."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_playlist(playlist_uri=uri)
+    return result.to_dict()
+
+
+async def get_podcast_details(call: ServiceCall) -> dict:
+    """Retrieve details for a podcast."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_podcast(podcast_uri=uri)
+    return result.to_dict()
+
+
+async def get_similar_artists(call: ServiceCall) -> dict:
+    """Retrieve similar artists."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    artists = await actions.get_similar_artists(artist_uri=uri)
+    dumped = [artist.to_dict() for artist in artists]
     return {
-        "tracks": await actions.get_album_tracks(uri),
-    }
-
-async def get_similar_tracks(call: ServiceCall):
-    """Gets similar tracks to the passed URI."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    return {
-        "tracks": await actions.get_similar_tracks(uri),
-    }
-
-async def get_artist_tracks(call: ServiceCall):
-    """Gets all tracks for an artist."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    return {
-        "tracks": await actions.get_artist_tracks(uri),
-    }
-
-async def get_artist_albums(call: ServiceCall):
-    """Gets the albums for an artist."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    return {
-        "albums": await actions.get_artist_albums(uri),
-    }
-
-async def get_artist_top_albums(call: ServiceCall):
-    """Gets the top albums for an artist."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    return {
-        "albums": await actions.get_artist_top_albums(uri),
-    }
-
-async def get_artist_top_tracks(call: ServiceCall):
-    """Gets the top tracks for an artist."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    return {
-        "tracks": await actions.get_artist_top_tracks(uri),
-    }
-
-async def get_dynamic_playlist_tracks(call: ServiceCall):
-    """Gets all tracks in a dynamic playlist."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    return {
-        "tracks": await actions.get_dynamic_playlist_tracks(uri),
-    }
-
-async def get_playlist_tracks(call: ServiceCall):
-    """Gets all tracks in a playlist."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    return {
-        "tracks": await actions.get_playlist_tracks(uri),
-    }
-
-
-async def get_podcast_episodes(call: ServiceCall):
-    """Gets all episodes for a podcast."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    return {
-        "episodes": await actions.get_podcast_episodes(uri),
+        "artists": dumped,
     }
 
 
-async def get_album(call: ServiceCall):
-    """Returns the details about an album from the server."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    return (await actions.get_album_details(uri)).to_dict()
-
-
-async def get_artist(call: ServiceCall):
-    """Returns the details about an artist from the server."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    return (await actions.get_artist_details(uri)).to_dict()
-
-async def get_similar_artists(call: ServiceCall):
-    """Gets similar artists to the passed URI."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
+async def get_similar_tracks(call: ServiceCall) -> dict:
+    """Retrieve similar tracks."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    tracks = await actions.get_similar_tracks(track_uri=uri)
+    dumped = [track.model_dump() for track in tracks]
     return {
-        "artists": await actions.get_similar_artists(uri),
+        "tracks": dumped,
     }
 
-async def get_dynamic_playlist(call: ServiceCall):
-    """Returns the details about a dynamic playlist from the server."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    return (await actions.get_dynamic_playlist_details(uri)).to_dict()
 
-async def get_playlist(call: ServiceCall):
-    """Returns the details about a playlist from the server."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    return (await actions.get_playlist_details(uri)).to_dict()
+async def remove_playlist_tracks(call: ServiceCall) -> None:
+    """Remove tracks from a playlist."""
+    config_entry_id = ensure_config_entry_id(call)
+    playlist_id = call.data.get(ATTR_PLAYLIST_ID)
+    if not isinstance(playlist_id, str):
+        msg = f"Expected `str` for playlist_id, received {type(playlist_id)}"
+        raise ServiceValidationError(msg)
+    positions_to_remove = call.data.get(ATTR_POSITIONS_TO_REMOVE)
+    if not isinstance(positions_to_remove, str):
+        msg = f"Expected `str` for positions_to_remove, received {type(positions_to_remove)}"
+        raise ServiceValidationError(msg)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    await actions.remove_playlist_tracks(playlist_id=playlist_id, positions_to_remove=positions_to_remove)
 
 
-async def get_podcast(call: ServiceCall):
-    """Returns the details about a podcast from the server."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    uri = call.data[ATTR_URI]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    return (await actions.get_podcast_details(uri)).to_dict()
+async def get_artist_top_tracks(call) -> dict:
+    """Retrieve the top tracks for an artist."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_artist_top_tracks(artist_uri=uri)
+    dumped = [track.model_dump() for track in result]
+    return {"tracks": dumped}
 
 
-async def remove_playlist_tracks(call: ServiceCall):
-    """Removes one or more items from a playlist."""
-    config_entry = call.data[ATTR_CONFIG_ENTRY_ID]
-    playlist = call.data[ATTR_PLAYLIST_ID]
-    positions = call.data[ATTR_POSITIONS_TO_REMOVE]
-    if isinstance(positions, int):
-        positions = [positions]
-    positions = [int(position) for position in positions]
-    hass = call.hass
-    entry = hass.config_entries.async_get_entry(config_entry)
-    actions = entry.runtime_data.actions
-    await actions.remove_playlist_tracks(playlist, positions)
+async def get_artist_top_albums(call) -> dict:
+    """Retrieve the top albums for an artist."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_artist_top_albums(artist_uri=uri)
+    dumped = [album.to_dict() for album in result]
+    return {"albums": dumped}
 
 
-async def skip(call: ServiceCall):
-    """Skip forward/backwards X seconds."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    return await actions.skip(call)
-
-async def set_crossfade(call: ServiceCall):
-    """Set crossfade for a player."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    return await actions.set_crossfade(call)
+async def get_artist_albums(call) -> dict:
+    """Retrieve the albums for an artist."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_artist_albums(artist_uri=uri)
+    dumped = [album.to_dict() for album in result]
+    return {"albums": dumped}
 
 
-async def set_autoplay(call: ServiceCall):
-    """Set autoplay for a player."""
-    entity_id = call.data[ATTR_PLAYER_ENTITY]
-    hass = call.hass
-    actions = get_entity_actions_controller(hass, entity_id)
-    return await actions.set_autoplay(call)
+async def get_dynamic_playlist(call) -> dict:
+    """Retrieve a dynamic playlist based on the passed URI."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_dynamic_playlist(uri=uri)
+    return result.to_dict()
+
+
+async def get_dynamic_playlist_tracks(call) -> dict:
+    """Retrieve the albums for an artist."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_dynamic_playlist_tracks(uri=uri)
+    dumped = [track.model_dump() for track in result]
+    return {"tracks": dumped}
+
+
+async def clear_queue_from_here(call: ServiceCall) -> None:
+    """Clear all upcoming items in a queue."""
+    entity_id = ensure_entity_id(call)
+    actions = get_actions_controller(entity_id=entity_id)
+    await actions.clear_queue_from_here(entity_id=entity_id)

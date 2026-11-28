@@ -1,312 +1,451 @@
-# ty:ignore[unresolved-import]
-"""Actions for integration."""
+"""Actions controller."""
 
-from __future__ import annotations
+import logging
+from typing import TYPE_CHECKING, Any, Literal, cast, overload
 
-from typing import TYPE_CHECKING
-
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.core import (
-    HomeAssistant,
-    ServiceCall,
-    ServiceResponse,
-    callback,
-)
+from homeassistant.core import callback
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import entity_registry as er
-from music_assistant_models.errors import (
-    InvalidCommand,
-    MediaNotFoundError,
-    ProviderUnavailableError,
-)
+from music_assistant_models.enums import ImageType, MediaType
+from music_assistant_models.media_items import Album, Artist, MediaItemImage, Playlist, Podcast, Track
 
 from .const import (
-    ATTR_COMMAND,
-    ATTR_DATA,
-    ATTR_DURATION,
-    ATTR_ENABLED,
-    ATTR_FAVORITE,
-    ATTR_LIMIT,
-    ATTR_LIMIT_AFTER,
-    ATTR_LIMIT_BEFORE,
-    ATTR_LOCAL_IMAGE_ENCODED,
-    ATTR_MEDIA_ALBUM_NAME,
-    ATTR_MEDIA_ARTIST,
+    ATTR_IMAGES,
+    ATTR_ITEM_ID,
     ATTR_MEDIA_CONTENT_ID,
-    ATTR_MEDIA_IMAGE,
-    ATTR_MEDIA_TITLE,
-    ATTR_OFFSET,
-    ATTR_PLAYER_ENTITY,
-    ATTR_POSITION,
-    ATTR_PROVIDERS,
+    ATTR_MEDIA_TYPE,
+    ATTR_METADATA,
+    ATTR_NAME,
     ATTR_QUEUE_ID,
-    ATTR_QUEUE_ITEM_ID,
-    ATTR_RELEASE_DATE,
-    ATTR_SKIP_SECONDS,
-    ATTR_VOLUME_LEVEL,
+    ATTR_SORT_NAME,
+    ATTR_URI,
     CONF_DOWNLOAD_LOCAL,
     DEFAULT_QUEUE_ITEMS_LIMIT,
     DEFAULT_QUEUE_ITEMS_OFFSET,
     DYNAMIC_PLAYLIST_PROVIDER_ID,
-    LOGGER,
 )
 from .controller import MassQueueController
-from .schemas import (
-    QUEUE_ITEM_SCHEMA,
-    TRACK_ITEM_SCHEMA,
+from .models.mass_queue import MediaURI
+from .models.media_item import (
+    PlaylistItem,
+    PodcastEpisodeItem,
+    RecommendationItem,
+    RecommendationList,
+    TrackItem,
 )
 from .utils import (
-    find_image,
-    parse_uri,
+    ensure_entity_exists,
+    get_image,
+    process_playlist_items,
+    process_podcast_episodes,
+    process_track_items,
 )
 
 if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.core import HomeAssistant
     from music_assistant_client import MusicAssistantClient
 
-    from . import MassQueueEntryData
+    from .models.media_item import QueueItemRecord
+
+
+logger = logging.getLogger(__name__)
 
 
 class MassQueueActions:
-    """Class to manage Music Assistant actions without passing `hass` and `mass_client` each time."""
+    """Class to manage Music Assistant actions."""
 
     def __init__(
         self,
         hass: HomeAssistant,
         mass_client: MusicAssistantClient,
         config_entry: ConfigEntry,
-    ):
+    ) -> None:
         """Initialize class."""
-        self._hass: HomeAssistant = hass
-        self._client: MusicAssistantClient = mass_client
-        self._controller = MassQueueController(self._hass, self._client, config_entry)
+        self._hass = hass
+        self._client = mass_client
         self._config_entry = config_entry
-        self._download_local = config_entry.options.get(CONF_DOWNLOAD_LOCAL)
+        self._download_local = config_entry.options.get(CONF_DOWNLOAD_LOCAL, False)
+        self._controller = MassQueueController(hass, mass_client, config_entry)
 
     def setup_controller(self):
-        """Setup Music Assistant controller."""
-        self._controller.update_players()
-        self._controller.subscribe_events()
-        self._hass.loop.create_task(self._controller.update_queues())
+        """Setup the Mass Queue controller."""
+        self._hass.loop.create_task(self._controller.begin_monitoring())
 
-    def get_queue_id(self, entity_id: str):
-        """Get the queue ID for a player."""
-        return self._hass.states.get(entity_id).attributes[ATTR_QUEUE_ID]
+    @overload
+    def get_queue_id(self, *, entity_id: str, raise_on_fail: Literal[True]) -> str: ...
+    @overload
+    def get_queue_id(self, *, entity_id: str, raise_on_fail=False) -> str | None: ...
+    @overload
+    def get_queue_id(self, *, entity_id: str) -> str | None: ...
 
-    async def get_queue_index(self, entity_id: str):
-        """Get the current index of the queue."""
-        active_queue = await self.get_active_queue(entity_id)
-        try:
-            return active_queue.current_index or 0
-        except AttributeError:
-            return 0
+    def get_queue_id(self, *, entity_id: str, raise_on_fail: bool = False) -> str | None:
+        """Get the queue ID for an entity."""
+        entity = self._hass.states.get(entity_id)
+        if not entity:
+            msg = f"Entity {entity_id} could not be found!"
+            raise ServiceValidationError(msg)
+        attrs = entity.attributes
+        queue_id = attrs.get(ATTR_QUEUE_ID)
+        if not queue_id and raise_on_fail:
+            msg = f"No queue ID for entity {entity_id}found!"
+            raise ServiceValidationError(msg)
+        return queue_id
 
-    async def get_active_queue(self, entity_id: str):
-        """Get active queue details."""
-        queue_id = self.get_queue_id(entity_id)
-        return await self._client.player_queues.get_active_queue(queue_id)
-
-    async def _format_queue_item(self, queue_item: dict) -> dict:
-        """Format list of queue items for response."""
-        media = queue_item["media_item"]
-
-        queue_item_id = queue_item["queue_item_id"]
-        media_title = media["name"]
-        media_album = media.get("album")
-        media_album_name = "" if media_album is None else media_album.get("name", "")
-        media_content_id = media["uri"]
-        media_image = find_image(queue_item) or ""
-        local_image_encoded = queue_item.get(ATTR_LOCAL_IMAGE_ENCODED)
-        # Music Assistant 2.11+ can return None for items not in the library
-        favorite = bool(media.get("favorite"))
-
-        artists = media["artists"]
-        artist_names = [artist["name"] for artist in artists]
-        media_artist = ", ".join(artist_names)
-        response: ServiceResponse = QUEUE_ITEM_SCHEMA(
-            {
-                ATTR_QUEUE_ITEM_ID: queue_item_id,
-                ATTR_MEDIA_TITLE: media_title,
-                ATTR_MEDIA_ALBUM_NAME: media_album_name,
-                ATTR_MEDIA_ARTIST: media_artist,
-                ATTR_MEDIA_CONTENT_ID: media_content_id,
-                ATTR_MEDIA_IMAGE: media_image,
-                ATTR_FAVORITE: favorite,
-            },
-        )
-        if local_image_encoded:
-            response[ATTR_LOCAL_IMAGE_ENCODED] = local_image_encoded
-        return response
-
-    async def send_command(self, call: ServiceCall) -> ServiceResponse:
-        """Sends command to Music Assistant and returns response."""
-        command = call.data[ATTR_COMMAND]
-        data = call.data.get(ATTR_DATA)
-        response = await self._controller.send_command(command, data)
-        return {"response": response}
-
-    async def get_recommendations(self, call: ServiceCall) -> ServiceResponse:
-        """Pulls all recommendations for the providers given."""
-        providers = call.data.get(ATTR_PROVIDERS)
-        return await self._controller.get_recommendations(providers)
-
-    async def get_group_volume(self, call: ServiceCall) -> ServiceResponse:
-        """Gets the group volume for a single player."""
-        entity_id = call.data.get(ATTR_PLAYER_ENTITY)
-        try:
-            queue_id = self.get_queue_id(entity_id)
-            volume = await self._controller.get_grouped_volume(queue_id)
-        except:  # noqa: E722
-            volume = 0
-        return volume
-
-    async def set_group_volume(self, call: ServiceCall) -> ServiceResponse:
-        """Sets the group volume for a player."""
-        entity_id = call.data.get(ATTR_PLAYER_ENTITY)
-        queue_id = self.get_queue_id(entity_id)
-        volume_level = call.data.get(ATTR_VOLUME_LEVEL)
-        await self._controller.set_grouped_volume(queue_id, volume_level)
-
-    async def get_queue_items(self, call: ServiceCall) -> ServiceResponse:
-        """Get all items in queue."""
-        entity_id = call.data[ATTR_PLAYER_ENTITY]
-        queue_id = self.get_queue_id(entity_id)
-        if queue_id is None:
-            return {entity_id: []}
-        offset = call.data.get(ATTR_OFFSET)
-        limit = call.data.get(ATTR_LIMIT)
-        limit_before = call.data.get(ATTR_LIMIT_BEFORE)
-        limit_after = call.data.get(ATTR_LIMIT_AFTER)
-        idx = await self.get_queue_index(entity_id)
+    def get_queue_items(
+        self,
+        *,
+        limit: int | None,
+        offset: int | None,
+        limit_before: int | None,
+        limit_after: int | None,
+        entity_id: str,
+    ) -> list[QueueItemRecord]:
+        """Retrieve the items in a single queue."""
+        msg = f"Getting queue items for entity {entity_id} with params: Limit: {limit}, Offset: {offset}, Limit before: {limit_before}, Limit After {limit_after}"
+        logger.debug(msg)
+        queue_id = self.get_queue_id(entity_id=entity_id)
+        msg = f"Queue ID: {queue_id}"
+        logger.debug(msg)
+        if not queue_id:
+            msg = f"Cannot find queue ID for entity {entity_id}."
+            logger.debug(msg)
+            return []
+        queue = self._controller.queues.get_queue(queue_id)
+        msg = f"Got queue: {queue}"
+        logger.debug(msg)
+        if not queue or not queue.queue_data or not queue.processed_queue_items:
+            logger.debug("Missing one or more of queue, queue_data, or processed queue items!")
+            return []
+        queue_data = queue.queue_data
+        logger.debug("Got queue data.")
+        idx = queue_data.current_index or 0
         if limit_before:
             offset = idx - limit_before
+        limit_before = limit_before or 0
         if limit_after:
-            limit = limit_before + limit_after + 1 if limit_before else limit_after + 1
+            limit = limit_before + limit_after + 1
         if offset is None:
             offset = idx + DEFAULT_QUEUE_ITEMS_OFFSET
         if limit is None:
             limit = DEFAULT_QUEUE_ITEMS_LIMIT
         offset = max(offset, 0)
-        queue_items = await self._controller.player_queue(queue_id, limit, offset)
-        response: ServiceResponse = {
-            entity_id: [await self._format_queue_item(item) for item in queue_items],
-        }
-        return response
+        msg = f"Using: Entity ID {entity_id}, Limit: {limit}, Offset: {offset}"
+        logger.debug(msg)
+        msg = f"Total queue items: {len(queue.queue_items) if queue.queue_items else 'No queue found!'}"
+        logger.debug(msg)
+        msg = f"Total processed queue items: {len(queue.processed_queue_items) if queue.processed_queue_items else 'No queue found!'}"
+        logger.debug(msg)
+        return queue.processed_queue_items[offset : offset + limit]
 
-    async def play_queue_item(self, call: ServiceCall) -> ServiceResponse:
-        """Play selected item in queue."""
-        entity_id = call.data[ATTR_PLAYER_ENTITY]
-        queue_item_id = call.data[ATTR_QUEUE_ITEM_ID]
-        queue_id = self.get_queue_id(entity_id)
-        await self._client.send_command(
-            "player_queues/play_index",
-            queue_id=queue_id,
-            index=queue_item_id,
-        )
+    async def remove_queue_item(self, *, entity_id: str, queue_item_id: str) -> None:
+        """Remove selected item from the queue."""
+        msg = f"Got request to remove queue item ID {queue_item_id} on entity {entity_id}"
+        logger.debug(msg)
+        queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
+        await self._client.player_queues.queue_command_delete(queue_id=queue_id, item_id_or_index=queue_item_id)
 
-    async def remove_queue_item(self, call: ServiceCall) -> ServiceResponse:
-        """Remove selected item from queue."""
-        entity_id = call.data[ATTR_PLAYER_ENTITY]
-        queue_item_id = call.data[ATTR_QUEUE_ITEM_ID]
-        queue_id = self.get_queue_id(entity_id)
-        await self._client.player_queues.queue_command_delete(queue_id, queue_item_id)
+    async def move_queue_item_up(self, *, entity_id: str, queue_item_id: str) -> None:
+        """Move the selected item up one spot in the queue."""
+        msg = f"Got request to move queue item ID {queue_item_id} up on entity {entity_id}"
+        logger.debug(msg)
+        queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
+        await self._client.player_queues.queue_command_move_up(queue_id=queue_id, queue_item_id=queue_item_id)
 
-    async def move_queue_item_up(self, call: ServiceCall) -> ServiceResponse:
-        """Move selected item up in queue."""
-        entity_id = call.data[ATTR_PLAYER_ENTITY]
-        queue_item_id = call.data[ATTR_QUEUE_ITEM_ID]
-        queue_id = self.get_queue_id(entity_id)
-        await self._client.player_queues.queue_command_move_up(queue_id, queue_item_id)
+    async def move_queue_item_down(self, *, entity_id: str, queue_item_id: str) -> None:
+        """Move the selected item down one spot in the queue."""
+        msg = f"Got request to move queue item ID {queue_item_id} down on entity {entity_id}"
+        logger.debug(msg)
+        queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
+        await self._client.player_queues.queue_command_move_down(queue_id=queue_id, queue_item_id=queue_item_id)
 
-    async def move_queue_item_down(self, call: ServiceCall) -> ServiceResponse:
-        """Move selected item down in queue."""
-        entity_id = call.data[ATTR_PLAYER_ENTITY]
-        queue_item_id = call.data[ATTR_QUEUE_ITEM_ID]
-        queue_id = self.get_queue_id(entity_id)
-        await self._client.player_queues.queue_command_move_down(
-            queue_id,
-            queue_item_id,
-        )
+    async def move_queue_item_next(self, *, entity_id: str, queue_item_id: str) -> None:
+        """Move the selected item to the next spot in the queue."""
+        msg = f"Got request to move queue item ID {queue_item_id} next on entity {entity_id}"
+        logger.debug(msg)
+        queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
+        await self._client.player_queues.queue_command_move_next(queue_id=queue_id, queue_item_id=queue_item_id)
 
-    async def move_queue_item_next(self, call: ServiceCall) -> ServiceResponse:
-        """Move selected item next in queue."""
-        entity_id = call.data[ATTR_PLAYER_ENTITY]
-        queue_item_id = call.data[ATTR_QUEUE_ITEM_ID]
-        queue_id = self.get_queue_id(entity_id)
-        await self._client.player_queues.queue_command_move_next(
-            queue_id,
-            queue_item_id,
-        )
-    async def skip(self, call: ServiceCall) -> ServiceResponse:
-        """Skip forwards/backwards by X seconds."""
-        entity_id = call.data[ATTR_PLAYER_ENTITY]
-        seconds = call.data[ATTR_SKIP_SECONDS]
-        queue_id = self.get_queue_id(entity_id)
+    async def skip(self, *, entity_id: str, seconds: int) -> None:
+        """Skip forwards/backwards by x seconds."""
+        msg = f"Got request to skip {seconds} seconds on player {entity_id}."
+        logger.debug(msg)
+        queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
         await self._client.player_queues.skip(queue_id=queue_id, seconds=seconds)
 
-    async def set_crossfade(self, call: ServiceCall) -> ServiceResponse:
-        """Set crossfade on a player."""
-        entity_id = call.data[ATTR_PLAYER_ENTITY]
-        enabled = call.data[ATTR_ENABLED]
-        queue_id = self.get_queue_id(entity_id)
-        try:
-            await self._client.player_queues.crossfade(queue_id=queue_id, crossfade_enabled=enabled)
-        except AttributeError:
-            # Older client version - use manual command.
-            await self._client.send_command(
-                "player_queues/crossfade",
-                queue_id=queue_id,
-                crossfade_enabled=enabled,
-            )
+    async def play_queue_item(self, *, entity_id: str, queue_item_id: str) -> None:
+        """Play selected item in the queue."""
+        msg = f"Got request to play queue item ID {queue_item_id} on {entity_id}"
+        logger.debug(msg)
+        queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
+        await self._client.player_queues.play_index(queue_id=queue_id, index=queue_item_id)
 
-    async def set_autoplay(self, call: ServiceCall) -> ServiceResponse:
-        """Set crossfade on a player."""
-        entity_id = call.data[ATTR_PLAYER_ENTITY]
-        enabled = call.data[ATTR_ENABLED]
-        queue_id = self.get_queue_id(entity_id)
-        try:
-            await self._client.player_queues.autoplay(queue_id=queue_id, crossfade_enabled=enabled)
-        except AttributeError:
-            # Older client version - use manual command.
-            await self._client.send_command(
-                "player_queues/autoplay",
-                queue_id=queue_id,
-                autoplay_enabled=enabled,
-            )
+    async def send_command(self, *, command: str, data: dict) -> Any:
+        """Send a command to Music Assistant."""
+        msg = f"Got request to send command {command}"
+        if data:
+            msg += f" with data: {data}"
+        logger.debug(msg)
+        return await self._client.send_command(command, require_schema=None, **data)
 
-    async def unfavorite_item(self, call: ServiceCall) -> ServiceResponse:
-        """Unfavorites currently playing item in queue."""
-        entity_id = call.data[ATTR_PLAYER_ENTITY]
-        attrs = self._hass.states.get(entity_id).attributes
-        content_id = attrs.get(ATTR_MEDIA_CONTENT_ID)
-        if not content_id:
-            msg = f"Cannot find media with content id {content_id}"
-            raise MediaNotFoundError(msg)
-        provider = content_id.split("://")[0]
-        if provider != "library":
-            msg = f"Unfavorite can only apply to library media items, not from provider {provider}"
-            raise InvalidCommand(msg)
-        item_id = str(content_id.split("/")[-1])
-        await self._client.send_command(
-            "music/favorites/remove_item",
-            media_type="track",
-            library_item_id=item_id,
+    async def unfavorite_current_item(self, *, entity_id: str) -> None:
+        """Unfavorite a single item."""
+        msg = f"Unfavoriting current playing track on {entity_id}"
+        logger.debug(msg)
+        entity = ensure_entity_exists(self._hass, entity_id)
+        media_content_id = entity.attributes[ATTR_MEDIA_CONTENT_ID]
+        if not media_content_id:
+            msg = f"Cannot unfavorite - nothing playing on {entity_id}!"
+            raise ServiceValidationError(msg)
+        uri = MediaURI(uri=media_content_id)
+        media_type = MediaType(uri.media_type)
+        await self._client.music.remove_item_from_favorites(media_type=media_type, library_item_id=uri.item_id)
+
+    async def get_recommendations(self, *, providers: list[str] | None) -> list[RecommendationList]:
+        """Get recommendations from the passed providers."""
+        msg = f"Getting recommendations from providers {providers}"
+        logger.debug(msg)
+        recs = await self._client.music.recommendations()
+        if providers:
+            rec_providers = {rec.provider for rec in recs}
+            used_rec_providers = {
+                rec_provider
+                for rec_provider in rec_providers
+                for provider in providers
+                if rec_provider.startswith(provider)
+            }
+            filtered_recommendations = [rec for rec in recs if rec.provider in used_rec_providers]
+        else:
+            filtered_recommendations = recs
+        result = []
+        for rec in filtered_recommendations:
+            items = await self.get_recommendation_items(provider=rec.provider, item_id=rec.item_id)
+            image = (
+                await get_image(mass_client=self._client, image=rec.image, download_local=self._download_local)
+                if rec.image
+                else None
+            )
+            result.append(
+                RecommendationList(
+                    item_id=rec.item_id,
+                    provider=rec.provider,
+                    sort_name=rec.sort_name,
+                    name=rec.name,
+                    uri=rec.uri,
+                    icon=rec.icon,
+                    image=image,
+                    items=items,
+                ),
+            )
+        return result
+
+    async def get_recommendation_items(self, *, provider: str, item_id: str) -> list[RecommendationItem]:
+        """Retrieve the recommendation items."""
+        msg = f"Getting recommendation items for provider {provider}, item ID {item_id}"
+        logger.debug(msg)
+        rec_items = await self._client.send_command(
+            "music/recommendations/items",
+            provider=provider,
+            item_id=item_id,
+        )
+        rec_items = cast("list[dict[str, Any]]", rec_items)
+        result = []
+        for item in rec_items:
+            rec_item_id = item.get(ATTR_ITEM_ID, "")
+            name = item.get(ATTR_NAME, "")
+            uri = item.get(ATTR_URI, "")
+            sort_name = item.get(ATTR_SORT_NAME, "")
+            media_type = item.get(ATTR_MEDIA_TYPE, "")
+            metadata = item.get(ATTR_METADATA, {})
+            image_dicts = metadata.get(ATTR_IMAGES, [])
+            images = [MediaItemImage.from_dict(image) for image in image_dicts]
+            acceptable_images = [image for image in images if image.type == ImageType.THUMB]
+            image_url = (
+                await get_image(
+                    mass_client=self._client,
+                    image=acceptable_images[0],
+                    download_local=self._download_local,
+                )
+                if acceptable_images
+                else None
+            )
+            result.append(
+                RecommendationItem(
+                    item_id=rec_item_id,
+                    name=name,
+                    sort_name=sort_name,
+                    uri=uri,
+                    image=image_url,
+                    media_type=media_type,
+                ),
+            )
+        return result
+
+    async def get_group_volume(self, *, entity_id: str) -> int:
+        """Get the group volume using a player in the group to find it."""
+        msg = f"Getting group volume for {entity_id}"
+        logger.debug(msg)
+        queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=False)
+        if not queue_id:
+            return 0
+        player = self._client.players.get(queue_id)
+        if not player:
+            return 0
+        return player.group_volume or player.volume_level or 0
+
+    async def set_group_volume(self, *, entity_id: str, volume_level: int) -> None:
+        """Set the volume for a group player."""
+        msg = f"Setting group volume for {entity_id} to {volume_level}"
+        logger.debug(msg)
+        player_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
+        await self._client.players.set_player_group_volume(player_id=player_id, volume_level=volume_level)
+
+    async def get_playlist_tracks(self, *, playlist_uri: str) -> list[PlaylistItem]:
+        """Get the tracks in a playlist."""
+        msg = f"Getting playlist tracks for URI {playlist_uri}"
+        logger.debug(msg)
+        uri = MediaURI(uri=playlist_uri)
+        provider = uri.provider
+        item_id = uri.item_id
+        msg = f"Provider: {provider}, item ID: {item_id}"
+        logger.debug(msg)
+        resp = await self._client.music.get_playlist_tracks(item_id=item_id, provider_instance_id_or_domain=provider)
+        return await process_playlist_items(
+            mass_client=self._client,
+            track_items=resp,
+            download_local=self._download_local,
         )
 
-    async def get_artist_details(self, artist_uri):
-        """Retrieves the details for an artist."""
-        provider, item_id = parse_uri(artist_uri)
-        LOGGER.debug(f"Getting artist details for provider {provider}")
-        return await self._client.music.get_artist(item_id, provider)
-
-    async def get_similar_artists(self, artist_uri: str):
-        """Retrieve similar artists."""
-        provider, item_id = parse_uri(artist_uri)
-        LOGGER.debug(
-            f"Getting artists similar to {artist_uri}",
+    async def get_album_tracks(self, *, album_uri: str) -> list[TrackItem]:
+        """Get the tracks on an album."""
+        msg = f"Getting album tracks for URI {album_uri}"
+        logger.debug(msg)
+        details = await self.get_album(album_uri=album_uri)
+        mappings = list(details.provider_mappings)
+        if mappings:
+            mapping = mappings[0]
+            provider = mapping.provider_instance
+            item_id = mapping.item_id
+        else:
+            uri = MediaURI(uri=album_uri)
+            provider = uri.provider
+            item_id = uri.item_id
+        msg = f"Provider: {provider}, item ID: {item_id}"
+        logger.debug(msg)
+        resp = await self._client.music.get_album_tracks(item_id=item_id, provider_instance_id_or_domain=provider)
+        return await process_track_items(
+            mass_client=self._client,
+            track_items=resp,
+            download_local=self._download_local,
         )
+
+    async def get_artist_tracks(self, *, artist_uri: str) -> list[TrackItem]:
+        """Get the tracks for an artist."""
+        msg = f"Getting tracks for artist URI {artist_uri}"
+        logger.debug(msg)
+        details = await self.get_artist(artist_uri=artist_uri)
+        mappings = list(details.provider_mappings)
+        if mappings:
+            mapping = mappings[0]
+            provider = mapping.provider_instance
+            item_id = mapping.item_id
+        else:
+            uri = MediaURI(uri=artist_uri)
+            provider = uri.provider
+            item_id = uri.item_id
+        msg = f"Provider: {provider}, item ID: {item_id}"
+        logger.debug(msg)
+        resp = await self._client.music.get_artist_tracks(item_id=item_id, provider_instance_id_or_domain=provider)
+        return await process_track_items(
+            mass_client=self._client,
+            track_items=resp,
+            download_local=self._download_local,
+        )
+
+    async def get_podcast_episodes(self, *, podcast_uri: str) -> list[PodcastEpisodeItem]:
+        """Retrieve episodes for a podcast."""
+        msg = f"Getting episodes for podcast URI {podcast_uri}"
+        logger.debug(msg)
+        details = await self.get_podcast(podcast_uri=podcast_uri)
+        mappings = list(details.provider_mappings)
+        if mappings:
+            mapping = mappings[0]
+            provider = mapping.provider_instance
+            item_id = mapping.item_id
+        else:
+            uri = MediaURI(uri=podcast_uri)
+            provider = uri.provider
+            item_id = uri.item_id
+        msg = f"Provider: {provider}, item ID: {item_id}"
+        logger.debug(msg)
+        resp = await self._client.music.get_podcast_episodes(item_id=item_id, provider_instance_id_or_domain=provider)
+        return await process_podcast_episodes(
+            mass_client=self._client,
+            podcast_episodes=resp,
+            download_local=self._download_local,
+        )
+
+    async def get_album(self, *, album_uri: str) -> Album:
+        """Retrieve details for an album."""
+        msg = f"Getting details for album {album_uri}"
+        logger.debug(msg)
+        uri = MediaURI(uri=album_uri)
+        provider = uri.provider
+        item_id = uri.item_id
+        msg = f"Provider: {provider}, item ID: {item_id}"
+        logger.debug(msg)
+        return await self._client.music.get_album(item_id=item_id, provider_instance_id_or_domain=provider)
+
+    async def get_artist(self, *, artist_uri: str) -> Artist:
+        """Retrieve details for an artist."""
+        msg = f"Getting details for artist {artist_uri}"
+        logger.debug(msg)
+        uri = MediaURI(uri=artist_uri)
+        provider = uri.provider
+        item_id = uri.item_id
+        msg = f"Provider: {provider}, item ID: {item_id}"
+        logger.debug(msg)
+        return await self._client.music.get_artist(item_id=item_id, provider_instance_id_or_domain=provider)
+
+    async def get_playlist(self, *, playlist_uri: str) -> Playlist:
+        """Retrieve details for a playlist."""
+        msg = f"Getting details for playlist {playlist_uri}"
+        logger.debug(msg)
+        uri = MediaURI(uri=playlist_uri)
+        provider = uri.provider
+        item_id = uri.item_id
+        msg = f"Provider: {provider}, item ID: {item_id}"
+        logger.debug(msg)
+        return await self._client.music.get_playlist(item_id=item_id, provider_instance_id_or_domain=provider)
+
+    async def get_podcast(self, *, podcast_uri: str) -> Podcast:
+        """Retrieve details for a podcast."""
+        msg = f"Getting details for podcast {podcast_uri}"
+        logger.debug(msg)
+        uri = MediaURI(uri=podcast_uri)
+        provider = uri.provider
+        item_id = uri.item_id
+        msg = f"Provider: {provider}, item ID: {item_id}"
+        logger.debug(msg)
+        return await self._client.music.get_podcast(item_id=item_id, provider_instance_id_or_domain=provider)
+
+    async def get_similar_artists(self, *, artist_uri: str) -> list[Artist]:
+        """Retrieve a list of similar artists."""
+        msg = f"Finding similar artists for {artist_uri}"
+        logger.debug(msg)
+        details = await self.get_artist(artist_uri=artist_uri)
+        mappings = list(details.provider_mappings)
+        if mappings:
+            mapping = mappings[0]
+            provider = mapping.provider_instance
+            item_id = mapping.item_id
+        else:
+            uri = MediaURI(uri=artist_uri)
+            provider = uri.provider
+            item_id = uri.item_id
+        msg = f"Provider: {provider}, item ID: {item_id}"
+        logger.debug(msg)
         try:
-                resp = await self._client.music.similar_artists(item_id=item_id, provider_instance_id_or_domain=provider)
-                data = [item.to_dict() for item in resp]
+            return await self._client.music.similar_artists(item_id=item_id, provider_instance_id_or_domain=provider)  # ty: ignore[missing-attribute]
         except AttributeError:
             # Older client version - use manual command.
             data = await self._client.send_command(
@@ -314,266 +453,165 @@ class MassQueueActions:
                 item_id=item_id,
                 provider_instance_id_or_domain=provider,
             )
+            return [Artist.from_dict(artist) for artist in data]
 
-        return data
-
-
-    async def get_album_details(self, album_uri):
-        """Retrieves the details for an album."""
-        provider, item_id = parse_uri(album_uri)
-        LOGGER.debug(f"Getting album details for provider {provider}")
-        return await self._client.music.get_album(item_id, provider)
-
-    async def get_playlist_details(self, playlist_uri):
-        """Retrieves the details for a playlist."""
-        provider, item_id = parse_uri(playlist_uri)
-        LOGGER.debug(f"Getting playlist details for provider {provider}")
-        return await self._client.music.get_playlist(item_id, provider)
-
-    async def get_dynamic_playlist_details(self, uri: str):
-        """Retrieves the details for a dynamic playlist."""
-        LOGGER.debug(f"Getting dynamic playlist for URI {uri}")
-        return await self._client.music.get_playlist(uri, DYNAMIC_PLAYLIST_PROVIDER_ID)
-
-    async def get_podcast_details(self, podcast_uri):
-        """Retrieves the details for a podcast."""
-        provider, item_id = parse_uri(podcast_uri)
-        LOGGER.debug(f"Getting podcast details for provider {provider}")
-        return await self._client.music.get_podcast(item_id, provider)
-
-    async def get_artist_top_tracks(self, artist_uri: str):
-        """Retrieves the top tracks for an artist."""
-        details = await self.get_artist_details(artist_uri)
-        mappings = list(details.provider_mappings)
-        if not len(mappings) > 0:
-            msg = f"URI {artist_uri} returned no results!"
-            raise ProviderUnavailableError(msg)
-        mapping = mappings[0]
-        item_id = mapping.item_id
-        provider = mapping.provider_domain
-        if provider.lower() == "none":
-            provider = "library"
+    async def get_similar_tracks(self, *, track_uri: str) -> list[TrackItem]:
+        """Retrieve similar tracks."""
+        msg = f"Finding similar tracks to {track_uri}"
+        logger.debug(msg)
+        uri = MediaURI(uri=track_uri)
+        provider = uri.provider
+        item_id = uri.item_id
+        msg = f"Provider: {provider}, item ID: {item_id}"
+        logger.debug(msg)
         try:
-            resp = await self._client.music.top_tracks(item_id, provider)
-            data = [item.to_dict() for item in resp]
-            return [self.format_track_item(item.to_dict()) for item in resp]
+            data = await self._client.music.similar_tracks(item_id=item_id, provider_instance_id_or_domain=provider)
         except AttributeError:
             # Older client version - use manual command.
-            data = await self._client.send_command(
+            resp = await self._client.send_command(
+                "music/tracks/similar_tracks",
+                item_id=item_id,
+                provider_instance_id_or_domain=provider,
+            )
+            data = [Track.from_dict(track) for track in resp]
+        return await process_track_items(
+            mass_client=self._client,
+            track_items=data,
+            download_local=self._download_local,
+        )
+
+    async def remove_playlist_tracks(self, *, playlist_id: str | int, positions_to_remove: list[int]) -> None:
+        """Remove one or more items from a playlist based on position."""
+        msg = f"Removing from {playlist_id} items at positions {positions_to_remove}"
+        logger.debug(msg)
+        await self._client.music.remove_playlist_tracks(
+            db_playlist_id=playlist_id,
+            positions_to_remove=tuple(positions_to_remove),
+        )
+
+    async def clear_queue_from_here(self, *, entity_id: str) -> None:
+        """Clear queue after current position."""
+        queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
+        queue = self._controller.queues.get_queue(queue_id)
+        if not queue or not queue.queue_items or not queue.queue_data:
+            msg = f"Could not find queue for {entity_id}"
+            raise ServiceValidationError(msg)
+        queue_data = queue.queue_data
+        current_index = queue_data.current_index
+        if not current_index:
+            msg = f"Queue for entity {entity_id} doesn't have an index!"
+            raise ServiceValidationError(msg)
+        items = queue.queue_items[current_index + 1 :]
+        for item in items:
+            await self._client.player_queues.queue_command_delete(
+                queue_id=queue_id,
+                item_id_or_index=item.queue_item_id,
+            )
+
+    async def get_artist_top_tracks(self, *, artist_uri: str) -> list[TrackItem]:
+        """Retrieve the top tracks for an artist."""
+        msg = f"Getting top tracks for artist URI {artist_uri}"
+        logger.debug(msg)
+        details = await self.get_artist(artist_uri=artist_uri)
+        mappings = list(details.provider_mappings)
+        if mappings:
+            mapping = mappings[0]
+            provider = mapping.provider_instance
+            item_id = mapping.item_id
+        else:
+            uri = MediaURI(uri=artist_uri)
+            provider = uri.provider
+            item_id = uri.item_id
+        msg = f"Provider: {provider}, item ID: {item_id}"
+        logger.debug(msg)
+        try:
+            data = await self._client.music.top_tracks(item_id, provider)  # ty: ignore[missing-attribute]
+        except AttributeError:
+            # Older client version - use manual command.
+            resp = await self._client.send_command(
                 "music/artists/top_tracks",
                 item_id=item_id,
                 provider_instance_id_or_domain=provider,
             )
-            return [self.format_track_item(item) for item in data]
+            data = [Track.from_dict(item) for item in resp]
+        return await process_track_items(
+            mass_client=self._client,
+            track_items=data,
+            download_local=self._download_local,
+        )
 
-    async def get_artist_albums(self, artist_uri: str):
-        """Retrieves the albums for an artist."""
-        details = await self.get_artist_details(artist_uri)
+    async def get_artist_top_albums(self, *, artist_uri: str) -> list[Album]:
+        """Retrieve the top albums for an artist."""
+        msg = f"Getting top albums for artist URI {artist_uri}"
+        logger.debug(msg)
+        details = await self.get_artist(artist_uri=artist_uri)
         mappings = list(details.provider_mappings)
-        if not len(mappings) > 0:
-            msg = f"URI {artist_uri} returned no results!"
-            raise ProviderUnavailableError(msg)
-        mapping = mappings[0]
-        item_id = mapping.item_id
-        provider = mapping.provider_domain
-        if provider.lower() == "none":
-            provider = "library"
+        if mappings:
+            mapping = mappings[0]
+            provider = mapping.provider_instance
+            item_id = mapping.item_id
+        else:
+            uri = MediaURI(uri=artist_uri)
+            provider = uri.provider
+            item_id = uri.item_id
+        msg = f"Provider: {provider}, item ID: {item_id}"
+        logger.debug(msg)
         try:
-            resp = await self._client.music.get_artist_albums(item_id, provider)
-            return [item.to_dict() for item in resp]
+            return await self._client.music.top_albums(item_id, provider)  # ty: ignore[missing-attribute]
         except AttributeError:
             # Older client version - use manual command.
-            return await self._client.send_command(
+            albums = await self._client.send_command(
                 "music/artists/top_albums",
                 item_id=item_id,
                 provider_instance_id_or_domain=provider,
             )
+            return [Album.from_dict(album) for album in albums]
 
-    async def get_artist_top_albums(self, artist_uri: str):
-        """Retrieves the top albums for an artist."""
-        details = await self.get_artist_details(artist_uri)
+    async def get_artist_albums(self, *, artist_uri: str) -> list[Album]:
+        """Retrieve the albums for an artist."""
+        msg = f"Getting albums for artist URI {artist_uri}"
+        logger.debug(msg)
+        details = await self.get_artist(artist_uri=artist_uri)
         mappings = list(details.provider_mappings)
-        if not len(mappings) > 0:
-            msg = f"URI {artist_uri} returned no results!"
-            raise ProviderUnavailableError(msg)
-        mapping = mappings[0]
-        item_id = mapping.item_id
-        provider = mapping.provider_domain
-        if provider.lower() == "none":
-            provider = "library"
-        try:
-            resp = await self._client.music.top_albums(item_id, provider)
-            return [self.format_track_item(item.to_dict()) for item in resp]
-        except AttributeError:
-            # Older client version - use manual command.
-            return await self._client.send_command(
-                "music/artists/top_albums",
-                item_id=item_id,
-                provider_instance_id_or_domain=provider,
-            )
+        if mappings:
+            mapping = mappings[0]
+            provider = mapping.provider_instance
+            item_id = mapping.item_id
+        else:
+            uri = MediaURI(uri=artist_uri)
+            provider = uri.provider
+            item_id = uri.item_id
+        msg = f"Provider: {provider}, item ID: {item_id}"
+        logger.debug(msg)
+        return await self._client.music.get_artist_albums(item_id, provider)
 
-    async def get_artist_tracks(self, artist_uri: str):
-        """Retrieves a limited number of tracks from an artist."""
-        details = await self.get_artist_details(artist_uri)
-        mappings = list(details.provider_mappings)
-        if not len(mappings) > 0:
-            msg = f"URI {artist_uri} returned no results!"
-            raise ProviderUnavailableError(msg)
-        mapping = mappings[0]
-        item_id = mapping.item_id
-        provider = mapping.provider_domain
-        if provider.lower() == "none":
-            provider = "library"
-        resp = await self._client.music.get_artist_tracks(item_id, provider)
-        return [self.format_track_item(item.to_dict()) for item in resp]
-
-    async def get_album_tracks(self, album_uri: str):
-        """Retrieves all tracks from an album."""
-        details = await self.get_album_details(album_uri)
-        mappings = list(details.provider_mappings)
-        if not len(mappings) > 0:
-            msg = f"URI {album_uri} returned no results!"
-            raise ProviderUnavailableError(msg)
-        mapping = mappings[0]
-        item_id = mapping.item_id
-        provider = mapping.provider_domain
-        if provider.lower() == "none":
-            provider = "library"
-        resp = await self._client.music.get_album_tracks(item_id, provider)
-        return [self.format_track_item(item.to_dict()) for item in resp]
-
-    async def get_similar_tracks(self, track_uri: str):
-        """Retrieve similar tracks."""
-        provider, item_id = parse_uri(track_uri)
-        LOGGER.debug(
-            f"Getting tracks similar to {track_uri}",
+    async def get_dynamic_playlist(self, uri: str) -> Playlist:
+        """Retrieve the details for a dynamic playlist based on the URI passed."""
+        return await self._client.music.get_playlist(
+            item_id=uri,
+            provider_instance_id_or_domain=DYNAMIC_PLAYLIST_PROVIDER_ID,
         )
-        resp: list = await self._client.music.similar_tracks(item_id=item_id, provider_instance_id_or_domain=provider)
-        return [self.format_track_item(item.to_dict()) for item in resp]
 
-    async def get_dynamic_playlist_tracks(self, uri: str):
-        """Retrieve a dynamic playlist for the given URI."""
-        LOGGER.debug(
-            f"Generating a dynamic playlist for to {uri}",
+    async def get_dynamic_playlist_tracks(self, uri: str) -> list[TrackItem]:
+        """Retrieve the tracks for a dynamic playlist based on the URI passed."""
+        resp = await self._client.music.get_playlist_tracks(
+            item_id=uri,
+            provider_instance_id_or_domain=DYNAMIC_PLAYLIST_PROVIDER_ID,
         )
-        resp: list = await self._client.music.get_playlist_tracks(item_id=uri, provider_instance_id_or_domain=DYNAMIC_PLAYLIST_PROVIDER_ID)
-        return [self.format_track_item(item.to_dict()) for item in resp]
-
-    async def get_podcast_episodes(self, podcast_uri):
-        """Retrieves all episodes for a podcast."""
-        provider, item_id = parse_uri(podcast_uri)
-        LOGGER.debug(
-            f"Getting podcast episodes for provider {provider}, item_id {item_id}",
-        )
-        resp: list = await self._client.music.get_podcast_episodes(item_id, provider)
-        formatted = [self.format_podcast_episode(item.to_dict()) for item in resp]
-        formatted.sort(key=lambda x: x[ATTR_RELEASE_DATE], reverse=True)
-        return formatted
-
-    async def get_playlist_tracks(self, playlist_uri: str):
-        """Retrieves all playlist items."""
-        provider, item_id = parse_uri(playlist_uri)
-        LOGGER.debug(
-            f"Getting playlist items for provider {provider}, item_id {item_id}",
-        )
-        resp = await self._client.music.get_playlist_tracks(item_id, provider)
-        return [self.format_playlist_track(item.to_dict()) for item in resp]
-
-    def format_playlist_track(self, playlist_track: dict) -> TRACK_ITEM_SCHEMA:
-        """Processes individual playlist tracks using format_track_item and adds position."""
-        result = self.format_track_item(playlist_track)
-        result[ATTR_POSITION] = playlist_track["position"]
-        return result
-
-    def format_track_item(self, track_item: dict) -> TRACK_ITEM_SCHEMA:
-        """Process an individual track item."""
-        result = self.format_item(track_item)
-        media_album = track_item.get("album")
-        media_album_name = "" if media_album is None else media_album.get("name", "")
-        artists = track_item["artists"]
-        artist_names = [artist["name"] for artist in artists]
-        media_artist = ", ".join(artist_names)
-        result[ATTR_MEDIA_ALBUM_NAME] = media_album_name
-        result[ATTR_MEDIA_ARTIST] = media_artist
-        return result
-
-    def format_podcast_episode(self, podcast_episode: dict) -> TRACK_ITEM_SCHEMA:
-        """Process an individual track item."""
-        result = self.format_item(podcast_episode)
-        result[ATTR_RELEASE_DATE] = podcast_episode.get("metadata", {}).get(
-            "release_date",
-        )
-        return result
-
-    def format_item(self, media_item: dict) -> TRACK_ITEM_SCHEMA:
-        """Processes the individual items in a playlist."""
-        media_title = media_item.get("name") or "N/A"
-        media_content_id = media_item["uri"]
-        media_image = find_image(media_item) or ""
-        local_image_encoded = media_item.get(ATTR_LOCAL_IMAGE_ENCODED)
-        # Music Assistant 2.11+ can return None for items not in the library
-        favorite = bool(media_item.get("favorite"))
-        duration = media_item.get("duration") or 0
-        response: ServiceResponse = TRACK_ITEM_SCHEMA(
-            {
-                ATTR_MEDIA_TITLE: media_title,
-                ATTR_MEDIA_CONTENT_ID: media_content_id,
-                ATTR_DURATION: duration,
-                ATTR_MEDIA_IMAGE: media_image,
-                ATTR_FAVORITE: favorite,
-            },
-        )
-        if local_image_encoded:
-            response[ATTR_LOCAL_IMAGE_ENCODED] = local_image_encoded
-        return response
-
-    async def remove_playlist_tracks(
-        self,
-        playlist_id: str | int,
-        positions_to_remove: list[int],
-    ):
-        """Removes one or more items from a playlist."""
-        await self._client.music.remove_playlist_tracks(
-            playlist_id,
-            positions_to_remove,
+        return await process_track_items(
+            mass_client=self._client,
+            track_items=resp,
+            download_local=self._download_local,
         )
 
 
 @callback
-def get_music_assistant_client(
-    hass: HomeAssistant,
-    entity_id: str,
-) -> MusicAssistantClient:
-    """Get Music Assistant client from entity_id."""
-    registry = er.async_get(hass)
-    entity = registry.async_get(entity_id)
-    config_entry_id = entity.config_entry_id
-    return _get_music_assistant_client(hass, config_entry_id)
-
-
-@callback
-def _get_music_assistant_client(
-    hass: HomeAssistant,
-    config_entry_id: str,
-) -> MusicAssistantClient:
-    """Get Music Assistant Client from config_entry_id."""
-    entry: MassQueueEntryData | None
-    if not (entry := hass.config_entries.async_get_entry(config_entry_id)):
-        exc = "Entry not found."
-        raise ServiceValidationError(exc)
-    if entry.state is not ConfigEntryState.LOADED:
-        exc = "Entry not loaded"
-        raise ServiceValidationError(exc)
-    return entry.runtime_data.mass
-
-
-@callback
-async def setup_controller_and_actions(
+async def setup_actions(
     hass: HomeAssistant,
     mass_client: MusicAssistantClient,
     entry: ConfigEntry,
 ) -> MassQueueActions:
-    """Initialize client and actions class, add actions to Home Assistant."""
+    """Initialize Mass Queue Actions controller."""
     actions = MassQueueActions(hass, mass_client, entry)
     actions.setup_controller()
     return actions
