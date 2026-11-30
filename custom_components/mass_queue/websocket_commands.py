@@ -57,6 +57,7 @@ def api_get_entity_info(
         raise ServiceValidationError(log)
     result = get_entity_info(hass=hass, entity_id=entity_id)
     dumped = result.model_dump()
+    dumped["status"] = True
     connection.send_result(msg["id"], dumped)
 
 
@@ -79,7 +80,11 @@ def api_get_queue_info(
         log = "Could not get entity ID!"
         raise ServiceValidationError(log)
     result = get_queue_info(hass=hass, entity_id=entity_id)
-    dumped = result.model_dump() if result else {"message": "No queue found."}
+    if result:
+        dumped = result.model_dump()
+        dumped["result"] = True
+    else:
+        dumped = {"result": False, "message": "No queue found."}
     connection.send_result(msg["id"], dumped)
 
 
@@ -139,14 +144,19 @@ async def api_get_user_info(
         log = "Could not get user!"
         raise ServiceValidationError(log)
     user_info = await get_user_info(entity_id, user)
-    result = user_info.to_dict() if user_info else {"message": "User not found."}
+    if user_info:
+        result = user_info.to_dict()
+        result["status"] = True
+    else:
+        result = {"status": False, "message": "User not found."}
     connection.send_result(msg["id"], result)
 
 
 @websocket_api.websocket_command(
     {
         probatio.Required(ATTR_TYPE): WS_GET_IMAGE,
-        probatio.Required(ATTR_CONFIG_ENTRY_ID): str,
+        probatio.Optional(ATTR_CONFIG_ENTRY_ID): str,
+        probatio.Optional(ATTR_ENTITY_ID): str,
         probatio.Required(ATTR_MEDIA_URI): str,
         probatio.Optional(ATTR_FORCE_DOWNLOAD): bool,
     },
@@ -180,11 +190,11 @@ async def api_fetch_image(
     media_item = await client.music.get_item_by_uri(uri=media_uri)
     image = client.music.get_media_item_image(item=media_item)
     if not image:
-        connection.send_result(msg["id"], {"message": "No images found"})
+        connection.send_result(msg["id"], {"status": False, "message": "No images found"})
         return
     result = (
         await get_local_image(mass_client=client, image=image)
         if force_download
         else await get_image(mass_client=client, image=image, download_local=download_local)
     )
-    connection.send_result(msg["id"], {"image": result})
+    connection.send_result(msg["id"], {"status": True, "image": result})
