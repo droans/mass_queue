@@ -159,9 +159,15 @@ async def api_fetch_image(
 ) -> None:
     """Retrieves and optionally returns them as b64 encoded."""
     config_entry_id = msg.get(ATTR_CONFIG_ENTRY_ID)
-    if not config_entry_id:
-        log = "No config entry ID received!"
+    entity_id = msg.get(ATTR_ENTITY_ID)
+    if entity_id:
+        actions = get_actions_controller(entity_id=entity_id)
+    elif config_entry_id:
+        actions = get_actions_controller(config_entry_id=config_entry_id)
+    else:
+        log = "No config entry and/or entity ID received!"
         raise ServiceValidationError(log)
+
     media_uri = msg.get(ATTR_MEDIA_URI)
     if not media_uri:
         log = "No media URI received!"
@@ -169,7 +175,6 @@ async def api_fetch_image(
     force_download = msg.get(ATTR_FORCE_DOWNLOAD, False)
     log = f"Attempting to get image for URI {media_uri} (force download: {force_download})."
     logger.debug(log)
-    actions = get_actions_controller(config_entry_id=config_entry_id)
     download_local = actions._download_local
     client = actions._client
     media_item = await client.music.get_item_by_uri(uri=media_uri)
