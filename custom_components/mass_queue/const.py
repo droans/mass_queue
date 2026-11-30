@@ -96,6 +96,13 @@ ATTR_SORT_NAME = "sort_name"
 ATTR_MEDIA_TYPE = "media_type"
 ATTR_METADATA = "metadata"
 ATTR_IMAGES = "images"
+ATTR_TYPE = "type"
+ATTR_USERNAME = "username"
+ATTR_URL = "url"
+
+WS_GET_INFO = "mass_queue/get_info"
+WS_GET_QUEUE_INFO = "mass_queue/get_queue_info"
+WS_GET_USER_INFO = "mass_queue/get_user_info"
 
 CONF_DOWNLOAD_LOCAL = "download_local"
 DYNAMIC_PLAYLIST_PROVIDER_ID = "radio_playlist"
