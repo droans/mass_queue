@@ -6,7 +6,15 @@ from typing import TYPE_CHECKING, Any, Literal, cast, overload
 from homeassistant.core import callback
 from homeassistant.exceptions import ServiceValidationError
 from music_assistant_models.enums import ImageType, MediaType
-from music_assistant_models.media_items import Album, Artist, MediaItemImage, Playlist, Podcast, Track
+from music_assistant_models.media_items import (
+    Album,
+    Artist,
+    ItemMapping,
+    MediaItemImage,
+    Playlist,
+    Podcast,
+    Track,
+)
 
 from .const import (
     ATTR_IMAGES,
@@ -24,7 +32,7 @@ from .const import (
     DYNAMIC_PLAYLIST_PROVIDER_ID,
 )
 from .controller import MassQueueController
-from .models.mass_queue import MediaURI
+from .models.mass_queue import MediaURI, generate_media_uri
 from .models.media_item import (
     PlaylistItem,
     PodcastEpisodeItem,
@@ -319,16 +327,9 @@ class MassQueueActions:
         """Get the tracks on an album."""
         msg = f"Getting album tracks for URI {album_uri}"
         logger.debug(msg)
-        details = await self.get_album(album_uri=album_uri)
-        mappings = list(details.provider_mappings)
-        if mappings:
-            mapping = mappings[0]
-            provider = mapping.provider_instance
-            item_id = mapping.item_id
-        else:
-            uri = MediaURI(uri=album_uri)
-            provider = uri.provider
-            item_id = uri.item_id
+        proper_uri = await self.get_proper_provider_uri(uri=album_uri)
+        provider = proper_uri.provider
+        item_id = proper_uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
         resp = await self._client.music.get_album_tracks(item_id=item_id, provider_instance_id_or_domain=provider)
@@ -342,16 +343,9 @@ class MassQueueActions:
         """Get the tracks for an artist."""
         msg = f"Getting tracks for artist URI {artist_uri}"
         logger.debug(msg)
-        details = await self.get_artist(artist_uri=artist_uri)
-        mappings = list(details.provider_mappings)
-        if mappings:
-            mapping = mappings[0]
-            provider = mapping.provider_instance
-            item_id = mapping.item_id
-        else:
-            uri = MediaURI(uri=artist_uri)
-            provider = uri.provider
-            item_id = uri.item_id
+        proper_uri = await self.get_proper_provider_uri(uri=artist_uri)
+        provider = proper_uri.provider
+        item_id = proper_uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
         resp = await self._client.music.get_artist_tracks(item_id=item_id, provider_instance_id_or_domain=provider)
@@ -365,16 +359,9 @@ class MassQueueActions:
         """Retrieve episodes for a podcast."""
         msg = f"Getting episodes for podcast URI {podcast_uri}"
         logger.debug(msg)
-        details = await self.get_podcast(podcast_uri=podcast_uri)
-        mappings = list(details.provider_mappings)
-        if mappings:
-            mapping = mappings[0]
-            provider = mapping.provider_instance
-            item_id = mapping.item_id
-        else:
-            uri = MediaURI(uri=podcast_uri)
-            provider = uri.provider
-            item_id = uri.item_id
+        proper_uri = await self.get_proper_provider_uri(uri=podcast_uri)
+        provider = proper_uri.provider
+        item_id = proper_uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
         resp = await self._client.music.get_podcast_episodes(item_id=item_id, provider_instance_id_or_domain=provider)
@@ -432,16 +419,9 @@ class MassQueueActions:
         """Retrieve a list of similar artists."""
         msg = f"Finding similar artists for {artist_uri}"
         logger.debug(msg)
-        details = await self.get_artist(artist_uri=artist_uri)
-        mappings = list(details.provider_mappings)
-        if mappings:
-            mapping = mappings[0]
-            provider = mapping.provider_instance
-            item_id = mapping.item_id
-        else:
-            uri = MediaURI(uri=artist_uri)
-            provider = uri.provider
-            item_id = uri.item_id
+        proper_uri = await self.get_proper_provider_uri(uri=artist_uri)
+        provider = proper_uri.provider
+        item_id = proper_uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
         try:
@@ -512,16 +492,9 @@ class MassQueueActions:
         """Retrieve the top tracks for an artist."""
         msg = f"Getting top tracks for artist URI {artist_uri}"
         logger.debug(msg)
-        details = await self.get_artist(artist_uri=artist_uri)
-        mappings = list(details.provider_mappings)
-        if mappings:
-            mapping = mappings[0]
-            provider = mapping.provider_instance
-            item_id = mapping.item_id
-        else:
-            uri = MediaURI(uri=artist_uri)
-            provider = uri.provider
-            item_id = uri.item_id
+        proper_uri = await self.get_proper_provider_uri(uri=artist_uri)
+        provider = proper_uri.provider
+        item_id = proper_uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
         try:
@@ -544,16 +517,9 @@ class MassQueueActions:
         """Retrieve the top albums for an artist."""
         msg = f"Getting top albums for artist URI {artist_uri}"
         logger.debug(msg)
-        details = await self.get_artist(artist_uri=artist_uri)
-        mappings = list(details.provider_mappings)
-        if mappings:
-            mapping = mappings[0]
-            provider = mapping.provider_instance
-            item_id = mapping.item_id
-        else:
-            uri = MediaURI(uri=artist_uri)
-            provider = uri.provider
-            item_id = uri.item_id
+        proper_uri = await self.get_proper_provider_uri(uri=artist_uri)
+        provider = proper_uri.provider
+        item_id = proper_uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
         try:
@@ -571,16 +537,9 @@ class MassQueueActions:
         """Retrieve the albums for an artist."""
         msg = f"Getting albums for artist URI {artist_uri}"
         logger.debug(msg)
-        details = await self.get_artist(artist_uri=artist_uri)
-        mappings = list(details.provider_mappings)
-        if mappings:
-            mapping = mappings[0]
-            provider = mapping.provider_instance
-            item_id = mapping.item_id
-        else:
-            uri = MediaURI(uri=artist_uri)
-            provider = uri.provider
-            item_id = uri.item_id
+        proper_uri = await self.get_proper_provider_uri(uri=artist_uri)
+        provider = proper_uri.provider
+        item_id = proper_uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
         return await self._client.music.get_artist_albums(item_id, provider)
@@ -604,6 +563,56 @@ class MassQueueActions:
             download_local=self._download_local,
         )
 
+    @overload
+    async def get_proper_provider_uri(self, *, uri: str) -> MediaURI: ...
+
+    @overload
+    async def get_proper_provider_uri(self, *, uri: str, raise_for_error: bool) -> MediaURI | None: ...
+
+    @overload
+    async def get_proper_provider_uri(self, *, uri: str, raise_if_missing: bool) -> MediaURI: ...
+
+    @overload
+    async def get_proper_provider_uri(self, *, uri: str, raise_for_error: Literal[True], raise_if_missing: bool) -> MediaURI: ...
+
+    @overload
+    async def get_proper_provider_uri(self, *, uri: str, raise_for_error: bool, raise_if_missing: bool) -> MediaURI | None: ...
+
+
+    async def get_proper_provider_uri(
+        self,
+        *,
+        uri: str,
+        raise_for_error: bool = True,
+        raise_if_missing: bool = False,
+    ) -> MediaURI | None:
+        """Get the proper URI for a media item."""
+        initial_uri = MediaURI(uri=uri)
+        try:
+            media_item = await self._client.music.get_item_by_uri(uri=uri)
+        except Exception as e:
+            if raise_for_error:
+                msg = f"Cannot find media item for URI {uri}"
+                raise ServiceValidationError(msg) from e
+            return None
+        if isinstance(media_item, ItemMapping):
+            if raise_for_error:
+                msg = f"Received ItemMapping instead of MediaItemType for URI {uri}"
+                raise ServiceValidationError(msg)
+            return None
+        mappings = media_item.provider_mappings
+        if not mappings:
+            if raise_if_missing:
+                msg = f"Could not find any provider mappings for URI {uri}"
+                raise ServiceValidationError(msg)
+            return initial_uri
+        discovered_mapping = list(mappings)[0]
+        if discovered_mapping.provider_domain == "filesystem_local":
+            return initial_uri
+        provider = discovered_mapping.provider_instance
+        item_id = discovered_mapping.item_id
+        media_type = initial_uri.media_type
+        return generate_media_uri(provider=provider, media_type=media_type, item_id=item_id)
 
 @callback
 async def setup_actions(
