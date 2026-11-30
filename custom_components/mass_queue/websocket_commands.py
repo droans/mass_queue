@@ -9,11 +9,15 @@ from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.exceptions import ServiceValidationError
 
 from .const import (
+    ATTR_CONFIG_ENTRY_ID,
+    ATTR_FORCE_DOWNLOAD,
     ATTR_IMAGES,
+    ATTR_MEDIA_URI,
     ATTR_TYPE,
     ATTR_URL,
     ATTR_USER,
     ATTR_USERNAME,
+    WS_GET_IMAGE,
     WS_GET_INFO,
     WS_GET_QUEUE_INFO,
     WS_GET_USER_INFO,
@@ -137,3 +141,45 @@ async def api_get_user_info(
     user_info = await get_user_info(entity_id, user)
     result = user_info.to_dict() if user_info else {"message": "User not found."}
     connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(ATTR_TYPE): WS_GET_IMAGE,
+        probatio.Required(ATTR_CONFIG_ENTRY_ID): str,
+        probatio.Required(ATTR_MEDIA_URI): str,
+        probatio.Optional(ATTR_FORCE_DOWNLOAD): bool,
+    },
+)
+@websocket_api.async_response
+async def api_fetch_image(
+    _hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict,
+) -> None:
+    """Retrieves and optionally returns them as b64 encoded."""
+    config_entry_id = msg.get(ATTR_CONFIG_ENTRY_ID)
+    if not config_entry_id:
+        log = "No config entry ID received!"
+        raise ServiceValidationError(log)
+    media_uri = msg.get(ATTR_MEDIA_URI)
+    if not media_uri:
+        log = "No media URI received!"
+        raise ServiceValidationError(log)
+    force_download = msg.get(ATTR_FORCE_DOWNLOAD, False)
+    log = f"Attempting to get image for URI {media_uri} (force download: {force_download})."
+    logger.debug(log)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    download_local = actions._download_local
+    client = actions._client
+    media_item = await client.music.get_item_by_uri(uri=media_uri)
+    image = client.music.get_media_item_image(item=media_item)
+    if not image:
+        connection.send_result(msg["id"], {"message": "No images found"})
+        return
+    result = (
+        await get_local_image(mass_client=client, image=image)
+        if force_download
+        else await get_image(mass_client=client, image=image, download_local=download_local)
+    )
+    connection.send_result(msg["id"], {"image": result})
