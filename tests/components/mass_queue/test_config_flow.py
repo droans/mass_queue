@@ -14,7 +14,7 @@ from music_assistant_models.api import ServerInfoMessage
 from tests.common import MockConfigEntry
 
 
-@pytest.fixture
+@pytest._fixture
 def mock_get_server_info():
     """Mock get_server_info function."""
     with patch(
