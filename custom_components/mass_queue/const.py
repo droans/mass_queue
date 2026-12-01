@@ -5,7 +5,7 @@ HASSIO_DISCOVERY_SCHEMA_VERSION = 28
 
 CONF_TOKEN = "token"  # noqa: S105
 
-
+MASS_DOMAIN = "music_assistant"
 DOMAIN = "mass_queue"
 
 MUSIC_ASSISTANT_EVENT_DOMAIN = "mass_queue_music_assistant"
