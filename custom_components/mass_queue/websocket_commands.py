@@ -12,10 +12,8 @@ from .conf_entries import get_mass_queue_config_entry, get_mass_queue_entry_for_
 from .const import (
     ATTR_CONFIG_ENTRY_ID,
     ATTR_FORCE_DOWNLOAD,
-    ATTR_IMAGES,
     ATTR_MEDIA_URI,
     ATTR_TYPE,
-    ATTR_URL,
     ATTR_USERNAME,
     WS_GET_ACCESS_TOKEN,
     WS_GET_IMAGE,
@@ -88,37 +86,6 @@ def api_get_queue_info(
     else:
         dumped = {"result": False, "message": "No queue found."}
     connection.send_result(msg["id"], dumped)
-
-
-@websocket_api.websocket_command(
-    {
-        probatio.Required(ATTR_TYPE): "mass_queue/download_and_encode_image",
-        probatio.Required(ATTR_URL): str,
-    },
-)
-@websocket_api.async_response
-async def api_download_and_encode_image(
-    hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
-    msg: dict,
-) -> None:
-    """Download images and return them as b64 encoded."""
-
-
-@websocket_api.websocket_command(
-    {
-        probatio.Required(ATTR_TYPE): "mass_queue/encode_images",
-        probatio.Required(ATTR_ENTITY_ID): str,
-        probatio.Required(ATTR_IMAGES): list,
-    },
-)
-@websocket_api.async_response
-async def api_download_images(
-    hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
-    msg: dict,
-) -> None:
-    """Download images and return them as b64 encoded."""
 
 
 @websocket_api.websocket_command(

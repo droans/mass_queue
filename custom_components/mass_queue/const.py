@@ -100,7 +100,6 @@ ATTR_MEDIA_URI = "media_uri"
 ATTR_FORCE_DOWNLOAD = "force_download"
 ATTR_TYPE = "type"
 ATTR_USERNAME = "username"
-ATTR_URL = "url"
 ATTR_TOKEN = "token"  # noqa: S105
 
 WS_GET_INFO = "mass_queue/get_info"
