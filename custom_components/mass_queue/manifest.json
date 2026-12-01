@@ -9,7 +9,7 @@
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/droans/mass_queue/issues",
-  "requirements": ["music-assistant-client", "aiocache"],
+  "requirements": ["music-assistant-client", "aiocache", "http"],
   "ssdp": [],
   "version": "1.0.0",
   "zeroconf": ["_mass._tcp.local."]
