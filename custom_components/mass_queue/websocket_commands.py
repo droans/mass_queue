@@ -8,15 +8,14 @@ from homeassistant.components import websocket_api
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.exceptions import ServiceValidationError
 
+from .conf_entries import get_mass_queue_config_entry, get_mass_queue_entry_for_entity
 from .const import (
     ATTR_CONFIG_ENTRY_ID,
     ATTR_FORCE_DOWNLOAD,
-    ATTR_IMAGES,
     ATTR_MEDIA_URI,
     ATTR_TYPE,
-    ATTR_URL,
-    ATTR_USER,
     ATTR_USERNAME,
+    WS_GET_ACCESS_TOKEN,
     WS_GET_IMAGE,
     WS_GET_INFO,
     WS_GET_QUEUE_INFO,
@@ -32,6 +31,7 @@ from .utils import (
 )
 
 if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
 logger = logging.getLogger(__name__)
@@ -90,37 +90,6 @@ def api_get_queue_info(
 
 @websocket_api.websocket_command(
     {
-        probatio.Required(ATTR_TYPE): "mass_queue/download_and_encode_image",
-        probatio.Required(ATTR_URL): str,
-    },
-)
-@websocket_api.async_response
-async def api_download_and_encode_image(
-    hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
-    msg: dict,
-) -> None:
-    """Download images and return them as b64 encoded."""
-
-
-@websocket_api.websocket_command(
-    {
-        probatio.Required(ATTR_TYPE): "mass_queue/encode_images",
-        probatio.Required(ATTR_ENTITY_ID): str,
-        probatio.Required(ATTR_IMAGES): list,
-    },
-)
-@websocket_api.async_response
-async def api_download_images(
-    hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
-    msg: dict,
-) -> None:
-    """Download images and return them as b64 encoded."""
-
-
-@websocket_api.websocket_command(
-    {
         probatio.Required(ATTR_TYPE): WS_GET_USER_INFO,
         probatio.Required(ATTR_ENTITY_ID): str,
         probatio.Required(ATTR_USERNAME): str,
@@ -136,7 +105,7 @@ async def api_get_user_info(
     log = f"Got message: {msg}"
     logger.debug(log)
     entity_id = msg.get(ATTR_ENTITY_ID)
-    user = msg.get(ATTR_USER)
+    user = msg.get(ATTR_USERNAME)
     if not entity_id:
         log = "Could not get entity ID!"
         raise ServiceValidationError(log)
@@ -198,3 +167,40 @@ async def api_fetch_image(
         else await get_image(mass_client=client, image=image, download_local=download_local)
     )
     connection.send_result(msg["id"], {"status": True, "image": result})
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(ATTR_TYPE): WS_GET_ACCESS_TOKEN,
+        probatio.Optional(ATTR_CONFIG_ENTRY_ID): str,
+        probatio.Optional(ATTR_ENTITY_ID): str,
+    },
+)
+def api_get_access_token(
+    _hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict,
+) -> None:
+    """Returns the current active access token."""
+    config_entry_id = msg.get(ATTR_CONFIG_ENTRY_ID)
+    entity_id = msg.get(ATTR_ENTITY_ID)
+    config_entry = ensure_entity_id_or_config_entry_id_for_mass_queue(
+        entity_id=entity_id,
+        config_entry_id=config_entry_id,
+    )
+    token = config_entry.runtime_data.token
+    connection.send_result(msg["id"], {"status": True, "token": token})
+
+
+def ensure_entity_id_or_config_entry_id_for_mass_queue(
+    *,
+    config_entry_id: str | None = None,
+    entity_id: str | None = None,
+) -> ConfigEntry:
+    """Ensures an entity ID or config entry ID were passed, returns a config entry for Mass Queue."""
+    if config_entry_id:
+        return get_mass_queue_config_entry(config_entry_id=config_entry_id)
+    if entity_id:
+        return get_mass_queue_entry_for_entity(entity_id=entity_id)
+    msg = "No config entry and/or entity ID received!"
+    raise ServiceValidationError(msg)

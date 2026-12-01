@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import random
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -33,17 +34,18 @@ from music_assistant_models.errors import (
     MusicAssistantError,
 )
 
-from custom_components.mass_queue.websocket_commands import (
+from .actions import setup_actions
+from .api import MediaImageView
+from .const import CONF_TOKEN, DOMAIN
+from .services import register_actions
+from .utils import get_mass_client
+from .websocket_commands import (
     api_fetch_image,
+    api_get_access_token,
     api_get_entity_info,
     api_get_queue_info,
     api_get_user_info,
 )
-
-from .actions import setup_actions
-from .const import CONF_TOKEN, DOMAIN
-from .services import register_actions
-from .utils import get_mass_client
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -72,6 +74,7 @@ class MusicAssistantQueueEntryData:
     mass: MusicAssistantClient
     actions: MassQueueActions
     listen_task: asyncio.Task
+    token: str
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
@@ -148,13 +151,15 @@ async def async_setup_entry(  # noqa: PLR0915
     # store the listen task and mass client in the entry data
     actions = await setup_actions(hass, mass, entry)
     register_actions(hass)
-    entry.runtime_data = MusicAssistantQueueEntryData(mass, actions, listen_task)
-    # websocket_api.async_register_command(hass, api_download_images)
-    # websocket_api.async_register_command(hass, api_download_and_encode_image)
+    token = f"{random.getrandbits(256)}"[2:]
+    entry.runtime_data = MusicAssistantQueueEntryData(mass, actions, listen_task, token)
+    logger.debug("Registering API endpoint")
+    hass.http.register_view(MediaImageView(hass))
     websocket_api.async_register_command(hass, api_fetch_image)
     websocket_api.async_register_command(hass, api_get_entity_info)
     websocket_api.async_register_command(hass, api_get_user_info)
     websocket_api.async_register_command(hass, api_get_queue_info)
+    websocket_api.async_register_command(hass, api_get_access_token)
 
     # If the listen task is already failed, we need to raise ConfigEntryNotReady
     if listen_task.done() and (listen_error := listen_task.exception()) is not None:

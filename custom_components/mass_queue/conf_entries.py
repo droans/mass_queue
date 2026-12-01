@@ -1,4 +1,5 @@
 """Functions related to handling config entries."""
+
 import logging
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
@@ -6,14 +7,22 @@ from homeassistant.core import async_get_hass, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.mass_queue.const import DOMAIN, MASS_DOMAIN
+
 logger = logging.getLogger(__name__)
+
 
 def get_music_assistant_config_entry_for_entity(entity_id: str) -> ConfigEntry:
     """Get the Music Assistant config entry for the passed entity ID."""
     msg = f"Getting Music Assistant config entry for {entity_id}"
     logger.debug(msg)
     entry_id = get_music_assistant_config_entry_id_for_entity(entity_id)
+    entries = _get_music_assistant_entries()
+    for entry in entries:
+        if entry.unique_id == entry_id:
+            return entry
     return get_config_entry(entry_id)
+
 
 def get_mass_queue_entry_for_entity(entity_id: str) -> ConfigEntry:
     """Get the Mass Queue entry for the passed entity."""
@@ -26,6 +35,16 @@ def get_mass_queue_entry_for_entity(entity_id: str) -> ConfigEntry:
         if entry.unique_id == unique_id:
             return entry
     msg = f"Cannot find entry for Music Assistant Queue Actions with unique ID {unique_id}. Are the integrations for Music Assistant and Music Assistant Queue Actions configured?"
+    raise ServiceValidationError(msg)
+
+
+def get_mass_queue_config_entry(config_entry_id: str) -> ConfigEntry:
+    """Get the Mass Queue entry from its config entry ID."""
+    mass_queue_entries = _get_mass_queue_entries()
+    for entry in mass_queue_entries:
+        if entry.entry_id == config_entry_id:
+            return entry
+    msg = f"Cannot find entry for Music Assistant Queue Actions with entry ID {config_entry_id}."
     raise ServiceValidationError(msg)
 
 
@@ -66,4 +85,11 @@ def _get_mass_queue_entries() -> list[ConfigEntry]:
     """Find all Mass Queue entries."""
     hass = async_get_hass()
     entries = hass.config_entries.async_entries()
-    return [entry for entry in entries if entry.domain == "mass_queue"]
+    return [entry for entry in entries if entry.domain == DOMAIN]
+
+
+def _get_music_assistant_entries() -> list[ConfigEntry]:
+    """Find all Music Assistant entries."""
+    hass = async_get_hass()
+    entries = hass.config_entries.async_entries()
+    return [entry for entry in entries if entry.domain == MASS_DOMAIN]

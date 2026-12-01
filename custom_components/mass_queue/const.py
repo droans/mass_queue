@@ -5,7 +5,7 @@ HASSIO_DISCOVERY_SCHEMA_VERSION = 28
 
 CONF_TOKEN = "token"  # noqa: S105
 
-
+MASS_DOMAIN = "music_assistant"
 DOMAIN = "mass_queue"
 
 MUSIC_ASSISTANT_EVENT_DOMAIN = "mass_queue_music_assistant"
@@ -100,12 +100,13 @@ ATTR_MEDIA_URI = "media_uri"
 ATTR_FORCE_DOWNLOAD = "force_download"
 ATTR_TYPE = "type"
 ATTR_USERNAME = "username"
-ATTR_URL = "url"
+ATTR_TOKEN = "token"  # noqa: S105
 
 WS_GET_INFO = "mass_queue/get_info"
 WS_GET_QUEUE_INFO = "mass_queue/get_queue_info"
 WS_GET_USER_INFO = "mass_queue/get_user_info"
 WS_GET_IMAGE = "mass_queue/get_image"
+WS_GET_ACCESS_TOKEN = "mass_queue/get_access_token"  # noqa: S105
 
 CONF_DOWNLOAD_LOCAL = "download_local"
 DYNAMIC_PLAYLIST_PROVIDER_ID = "radio_playlist"
