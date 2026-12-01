@@ -356,6 +356,26 @@ The WebSocket commands below can be used by custom cards/integrations along with
 
 **Note:** Setting `force_download` to true guarantees the image returned will be a b64 encoded image instead of a URL. However, if the user has enabled the `download_local` option in their integration options, the return value will always be an encoded image for all local media, even if `force_download` is false.
 
+## Media Proxy API Endpoint
+
+As many people may experience issues with displaying the images for local media while accessing Home Assistant remotely, an API endpoint was added to help proxy these images.
+
+The basic format for the API endpoint is `/api/mass_queue_proxy/image/{config_entry_id}/{media_item_uri}?token={token}`
+
+### Parameters
+
+#### `config_entry_id`
+
+The config entry ID for the Music Assistant Queue Actions instance. When used programmatically, this can be obtained by knowing the `entity_id` of a player and using the `mass_queue/get_info` WebSocket endpoint.
+
+### `media_item_uri`
+
+The URI for the media item that will be used. Please note that this **must** be encoded as a URI component.
+
+### `token`
+
+The access token for the Music Assistant Queue Actions config entry.
+
 ## Installation
 
 1. Download and install the integration by using the button above.

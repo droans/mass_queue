@@ -101,6 +101,7 @@ ATTR_FORCE_DOWNLOAD = "force_download"
 ATTR_TYPE = "type"
 ATTR_USERNAME = "username"
 ATTR_URL = "url"
+ATTR_TOKEN = "token"  # noqa: S105
 
 WS_GET_INFO = "mass_queue/get_info"
 WS_GET_QUEUE_INFO = "mass_queue/get_queue_info"

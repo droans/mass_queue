@@ -37,6 +37,14 @@ def get_mass_queue_entry_for_entity(entity_id: str) -> ConfigEntry:
     msg = f"Cannot find entry for Music Assistant Queue Actions with unique ID {unique_id}. Are the integrations for Music Assistant and Music Assistant Queue Actions configured?"
     raise ServiceValidationError(msg)
 
+def get_mass_queue_config_entry(config_entry_id: str) -> ConfigEntry:
+    """Get the Mass Queue entry from its config entry ID."""
+    mass_queue_entries = _get_mass_queue_entries()
+    for entry in mass_queue_entries:
+        if entry.entry_id == config_entry_id:
+            return entry
+    msg = f"Cannot find entry for Music Assistant Queue Actions with entry ID {config_entry_id}."
+    raise ServiceValidationError(msg)
 
 def get_music_assistant_config_entry_id_for_entity(entity_id: str) -> str:
     """Get the Music Assistant config entry ID for the passed entity ID."""
