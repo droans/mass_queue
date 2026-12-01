@@ -354,6 +354,14 @@ The WebSocket commands below can be used by custom cards/integrations along with
 | `media_uri`       | str  | Yes      | n/a     | URI for the media item to grab image for.                                                             |
 | `force_download`  | str  | No       | false   | Always return encoded image instead of URL.                                                           |
 
+`mass_queue/get_access_token`: Returns the access token for the media image proxy.
+
+| Parameter         | Type | Required | Default |  Description                                                                                          |
+|-------------------|------|----------|---------|-------------------------------------------------------------------------------------------------------|
+| `type`            | str  | Yes      | n/a     | Must be `mass_queue/get_access_token`                                                                 |
+| `config_entry_id` | str  | No       | n/a     | Config entry ID for the Mass Queue instance. One of `config_entry_id` or `entity_id` must be passed.  |
+| `entity_id`       | str  | No       | n/a     | Entity ID for a Music Assistant media player. One of `config_entry_id` or `entity_id` must be passed. |
+
 **Note:** Setting `force_download` to true guarantees the image returned will be a b64 encoded image instead of a URL. However, if the user has enabled the `download_local` option in their integration options, the return value will always be an encoded image for all local media, even if `force_download` is false.
 
 ## Media Proxy API Endpoint
@@ -374,7 +382,10 @@ The URI for the media item that will be used. Please note that this **must** be 
 
 ### `token`
 
-The access token for the Music Assistant Queue Actions config entry.
+The access token for the Music Assistant Queue Actions config entry. When used programmatically, this can be obtained by knowing the `entity_id` of a player or the instances `config_entry_id` and using the `mass_queue/get_access_token` WebSocket endpoint.
+
+Please note that the token changes on each restart. Please take this into consideration in your development.
+
 
 ## Installation
 

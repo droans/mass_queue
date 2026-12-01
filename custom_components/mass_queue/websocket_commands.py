@@ -8,6 +8,7 @@ from homeassistant.components import websocket_api
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.exceptions import ServiceValidationError
 
+from .conf_entries import get_mass_queue_config_entry, get_mass_queue_entry_for_entity
 from .const import (
     ATTR_CONFIG_ENTRY_ID,
     ATTR_FORCE_DOWNLOAD,
@@ -16,6 +17,7 @@ from .const import (
     ATTR_TYPE,
     ATTR_URL,
     ATTR_USERNAME,
+    WS_GET_ACCESS_TOKEN,
     WS_GET_IMAGE,
     WS_GET_INFO,
     WS_GET_QUEUE_INFO,
@@ -31,6 +33,7 @@ from .utils import (
 )
 
 if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
 logger = logging.getLogger(__name__)
@@ -197,3 +200,40 @@ async def api_fetch_image(
         else await get_image(mass_client=client, image=image, download_local=download_local)
     )
     connection.send_result(msg["id"], {"status": True, "image": result})
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(ATTR_TYPE): WS_GET_ACCESS_TOKEN,
+        probatio.Optional(ATTR_CONFIG_ENTRY_ID): str,
+        probatio.Optional(ATTR_ENTITY_ID): str,
+    },
+)
+def api_get_access_token(
+    _hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict,
+) -> None:
+    """Returns the current active access token."""
+    config_entry_id = msg.get(ATTR_CONFIG_ENTRY_ID)
+    entity_id = msg.get(ATTR_ENTITY_ID)
+    config_entry = ensure_entity_id_or_config_entry_id_for_mass_queue(
+        entity_id=entity_id,
+        config_entry_id=config_entry_id,
+    )
+    token = config_entry.runtime_data.token
+    connection.send_result(msg["id"], {"status": True, "token": token})
+
+
+def ensure_entity_id_or_config_entry_id_for_mass_queue(
+    *,
+    config_entry_id: str | None = None,
+    entity_id: str | None = None,
+) -> ConfigEntry:
+    """Ensures an entity ID or config entry ID were passed, returns a config entry for Mass Queue."""
+    if config_entry_id:
+        return get_mass_queue_config_entry(config_entry_id=config_entry_id)
+    if entity_id:
+        return get_mass_queue_entry_for_entity(entity_id=entity_id)
+    msg = "No config entry and/or entity ID received!"
+    raise ServiceValidationError(msg)
