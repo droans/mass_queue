@@ -1,4 +1,5 @@
 """Functions related to handling config entries."""
+
 import logging
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
@@ -6,7 +7,10 @@ from homeassistant.core import async_get_hass, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.mass_queue.const import DOMAIN
+
 logger = logging.getLogger(__name__)
+
 
 def get_music_assistant_config_entry_for_entity(entity_id: str) -> ConfigEntry:
     """Get the Music Assistant config entry for the passed entity ID."""
@@ -14,6 +18,7 @@ def get_music_assistant_config_entry_for_entity(entity_id: str) -> ConfigEntry:
     logger.debug(msg)
     entry_id = get_music_assistant_config_entry_id_for_entity(entity_id)
     return get_config_entry(entry_id)
+
 
 def get_mass_queue_entry_for_entity(entity_id: str) -> ConfigEntry:
     """Get the Mass Queue entry for the passed entity."""
@@ -66,4 +71,4 @@ def _get_mass_queue_entries() -> list[ConfigEntry]:
     """Find all Mass Queue entries."""
     hass = async_get_hass()
     entries = hass.config_entries.async_entries()
-    return [entry for entry in entries if entry.domain == "mass_queue"]
+    return [entry for entry in entries if entry.domain == DOMAIN]
