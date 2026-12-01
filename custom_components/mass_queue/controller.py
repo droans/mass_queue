@@ -41,8 +41,8 @@ class MassQueueController:
         """Initialize class."""
         self._client = mass_client
         self._hass = hass
-        self.players = Players(hass, mass_client)
-        self.queues = Queues(hass, mass_client, config_entry)
+        self.players = PlayersController(hass, mass_client)
+        self.queues = QueuesController(hass, mass_client, config_entry)
         self._config_entry = config_entry
         self._download_local = config_entry.options.get(CONF_DOWNLOAD_LOCAL)
 
@@ -65,7 +65,7 @@ class MassQueueController:
         self._hass.bus.async_fire(event_type=event_type, event_data=event_data)
 
 
-class Players:
+class PlayersController:
     """Class to hold all player caches."""
 
     def __init__(
@@ -198,7 +198,7 @@ class Players:
         self._hass.bus.async_fire(event_type=event_type, event_data=event_data)
 
 
-class Queues:
+class QueuesController:
     """Class to hold all queue caches."""
 
     def __init__(
