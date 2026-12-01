@@ -43,6 +43,7 @@ ignore = [
     "PT004",   # Fixture `cleanup` does not return anything, add leading underscore
     "PT007",   # Wrong values type in `@pytest.mark.parametrize` expected `list` of
     "S311",    # Standard pseudo-random generators are not suitable for cryptographic
+    "TC002",   # Move third-party import into a type-checking block
     "TD002",   # Missing author in TODO; try: `# TODO(<author_name>): ...` or `# TODO
     "TD003",   # Missing issue link on the line following this TODO
 ]

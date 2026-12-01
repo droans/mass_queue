@@ -11,7 +11,6 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from music_assistant_client.exceptions import CannotConnect, InvalidServerVersion
 from music_assistant_models.api import ServerInfoMessage
-
 from tests.common import MockConfigEntry
 
 
