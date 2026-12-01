@@ -15,7 +15,6 @@ from .const import (
     ATTR_MEDIA_URI,
     ATTR_TYPE,
     ATTR_URL,
-    ATTR_USER,
     ATTR_USERNAME,
     WS_GET_IMAGE,
     WS_GET_INFO,
@@ -136,7 +135,7 @@ async def api_get_user_info(
     log = f"Got message: {msg}"
     logger.debug(log)
     entity_id = msg.get(ATTR_ENTITY_ID)
-    user = msg.get(ATTR_USER)
+    user = msg.get(ATTR_USERNAME)
     if not entity_id:
         log = "Could not get entity ID!"
         raise ServiceValidationError(log)
