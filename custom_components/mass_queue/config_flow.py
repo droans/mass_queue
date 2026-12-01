@@ -358,7 +358,7 @@ class MusicAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
             logger.debug("Successfully created long-lived token")
         except TimeoutError, CannotConnect:
             return self.async_abort(reason="cannot_connect")
-        except (AuthenticationFailed, InvalidToken):
+        except AuthenticationFailed, InvalidToken:
             logger.exception("Authentication failed:")
             return self.async_abort(reason="auth_failed")
         except InvalidServerVersion:

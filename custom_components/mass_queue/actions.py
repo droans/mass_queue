@@ -573,11 +573,22 @@ class MassQueueActions:
     async def get_proper_provider_uri(self, *, uri: str, raise_if_missing: bool) -> MediaURI: ...
 
     @overload
-    async def get_proper_provider_uri(self, *, uri: str, raise_for_error: Literal[True], raise_if_missing: bool) -> MediaURI: ...
+    async def get_proper_provider_uri(
+        self,
+        *,
+        uri: str,
+        raise_for_error: Literal[True],
+        raise_if_missing: bool,
+    ) -> MediaURI: ...
 
     @overload
-    async def get_proper_provider_uri(self, *, uri: str, raise_for_error: bool, raise_if_missing: bool) -> MediaURI | None: ...
-
+    async def get_proper_provider_uri(
+        self,
+        *,
+        uri: str,
+        raise_for_error: bool,
+        raise_if_missing: bool,
+    ) -> MediaURI | None: ...
 
     async def get_proper_provider_uri(
         self,
@@ -613,6 +624,7 @@ class MassQueueActions:
         item_id = discovered_mapping.item_id
         media_type = initial_uri.media_type
         return generate_media_uri(provider=provider, media_type=media_type, item_id=item_id)
+
 
 @callback
 async def setup_actions(
