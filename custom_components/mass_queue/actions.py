@@ -10,9 +10,6 @@ from music_assistant_models.media_items import (
     Album,
     Artist,
     ItemMapping,
-    MediaItemType,
-    Playlist,
-    Podcast,
     Track,
 )
 
@@ -27,11 +24,8 @@ from .const import (
 from .controller import MassQueueController
 from .models.mass_queue import MediaURI, generate_media_uri
 from .models.media_item import (
-    PlaylistItem,
-    PodcastEpisodeItem,
     RecommendationItem,
     RecommendationList,
-    TrackItem,
 )
 from .utils import (
     ensure_entity_exists,
@@ -45,8 +39,18 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from music_assistant_client import MusicAssistantClient
+    from music_assistant_models.media_items import (
+        MediaItemType,
+        Playlist,
+        Podcast,
+    )
 
-    from .models.media_item import QueueItemRecord
+    from .models.media_item import (
+        PlaylistItem,
+        PodcastEpisodeItem,
+        QueueItemRecord,
+        TrackItem,
+    )
 
 
 logger = logging.getLogger(__name__)
