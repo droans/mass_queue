@@ -44,7 +44,7 @@ The response schemas for all new actions and WebSocket commands can be found at 
 
 | Parameter       | Type | Required | Default                     | Description                                                                                                                                                      |
 |-----------------|------|----------|-----------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `entity`        | str  | Yes      | n/a                         | Music assistant player entity                                                                                                                                    |
+| `entity`        | str  | Yes      | n/a                         | Music Assistant player entity                                                                                                                                    |
 | `limit`         | int  | No       | 500                         | Number of items in queue to return                                                                                                                               |
 | `offset`        | int  | No       | n/a                         | Location in queue to start where zero equals the first item in queue, not the current item. By default, will start with five items before actively playing item. |
 | `limit_before`  | int  | No       | 5                           | Number of items to pull before current active item in queue.                                                                                                     |
@@ -72,56 +72,56 @@ media_player.music_assistant_speaker:
 
 | Parameter       | Type | Required | Default | Description                                    |
 |-----------------|------|----------|---------|------------------------------------------------|
-| `entity`        | str  | Yes      | n/a     | Music assistant player entity                  |
+| `entity`        | str  | Yes      | n/a     | Music Assistant player entity                  |
 | `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item. |
 
 `mass_queue.play_queue_item`: Plays the given item for the queue
 
 | Parameter       | Type | Required | Default | Description                                    |
 |-----------------|------|----------|---------|------------------------------------------------|
-| `entity`        | str  | Yes      | n/a     | Music assistant player entity                  |
+| `entity`        | str  | Yes      | n/a     | Music Assistant player entity                  |
 | `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item. |
 
 `mass_queue.move_queue_item_up`: Move an item in the queue up one position
 
 | Parameter       | Type | Required | Default | Description                                    |
 |-----------------|------|----------|---------|------------------------------------------------|
-| `entity`        | str  | Yes      | n/a     | Music assistant player entity                  |
+| `entity`        | str  | Yes      | n/a     | Music Assistant player entity                  |
 | `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item. |
 
 `mass_queue.move_queue_item_down`: Move an item in the queue down one position
 
 | Parameter       | Type | Required | Default | Description                                    |
 |-----------------|------|----------|---------|------------------------------------------------|
-| `entity`        | str  | Yes      | n/a     | Music assistant player entity                  |
+| `entity`        | str  | Yes      | n/a     | Music Assistant player entity                  |
 | `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item. |
 
 `mass_queue.move_queue_item_next`: Move an item to the next slot in the queue
 
 | Parameter       | Type | Required | Default | Description                                    |
 |-----------------|------|----------|---------|------------------------------------------------|
-| `entity`        | str  | Yes      | n/a     | Music assistant player entity                  |
+| `entity`        | str  | Yes      | n/a     | Music Assistant player entity                  |
 | `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item. |
 
 `mass_queue.skip`: Skip forward/backwards a specified number of seconds
 
 | Parameter       | Type | Required | Default | Description                                               |
 |-----------------|------|----------|---------|-----------------------------------------------------------|
-| `entity`        | str  | Yes      | n/a     | Music assistant player entity                             |
+| `entity`        | str  | Yes      | n/a     | Music Assistant player entity                             |
 | `skip_seconds`  | int  | Yes      | n/a     | The number of seconds to skip. Negative to skip backwards |
 
 `mass_queue.set_autoplay`: Enable/Disable autoplay (formerly known as "Don't Stop the Music") for a queue.
 
 | Parameter       | Type  | Required | Default | Description                                               |
 |-----------------|-------|----------|---------|-----------------------------------------------------------|
-| `entity`        | str   | Yes      | n/a     | Music assistant player entity                             |
+| `entity`        | str   | Yes      | n/a     | Music Assistant player entity                             |
 | `enabled`       | bool  | Yes      | n/a     | Enable/Disable Autoplay                                   |
 
 `mass_queue.set_crossfade`: Enable/Disable crossfade for a queue.
 
 | Parameter       | Type  | Required | Default | Description                                               |
 |-----------------|-------|----------|---------|-----------------------------------------------------------|
-| `entity`        | str   | Yes      | n/a     | Music assistant player entity                             |
+| `entity`        | str   | Yes      | n/a     | Music Assistant player entity                             |
 | `enabled`       | bool  | Yes      | n/a     | Enable/Disable Crossfade                                  |
 
 
@@ -135,15 +135,15 @@ media_player.music_assistant_speaker:
 
 `mass_queue.clear_queue_from_here`: Clear the items in a queue after the currently playing item.
 
-| Parameter | Type | Required | Default | Description                   |
-|-----------|------|----------|---------|-------------------------------|
-| `entity`  | str  | Yes      | n/a     | Music assistant player entity |
+| Parameter  | Type | Required | Default | Description                   |
+|------------|------|----------|---------|-------------------------------|
+| `entity`   | str  | Yes      | n/a     | Music Assistant player entity |
 
 `mass_queue.unfavorite_current_item`: Unfavorite the currently playing item
 
 | Parameter | Type | Required | Default | Description                   |
 |-----------|------|----------|---------|-------------------------------|
-| `entity`  | str  | Yes      | n/a     | Music assistant player entity |
+| `entity`  | str  | Yes      | n/a     | Music Assistant player entity |
 
 </details>
 
@@ -154,13 +154,13 @@ media_player.music_assistant_speaker:
 
 | Parameter | Type | Required | Default | Description                   |
 |-----------|------|----------|---------|-------------------------------|
-| `entity`  | str  | Yes      | n/a     | Music assistant player entity |
+| `entity`  | str  | Yes      | n/a     | Music Assistant player entity |
 
 `mass_queue.get_group_volume`: Returns the volume for a player group.
 
 | Parameter | Type | Required | Default | Description                   |
 |-----------|------|----------|---------|-------------------------------|
-| `entity`  | str  | Yes      | n/a     | Music assistant player entity |
+| `entity`  | str  | Yes      | n/a     | Music Assistant player entity |
 
 </details>
 
@@ -171,7 +171,7 @@ media_player.music_assistant_speaker:
 
 | Parameter    | Type        | Required | Default | Description                                        |
 |--------------|-------------|----------|---------|----------------------------------------------------|
-| `entity`     | str         | Yes      | n/a     | Music assistant player entity                      |
+| `entity`     | str         | Yes      | n/a     | Music Assistant player entity                      |
 | `providers`  | list of str | No       | n/a     | Limit recommendations to the specified provider(s) |
 
 ---
@@ -320,7 +320,7 @@ The WebSocket commands below can be used by custom cards/integrations along with
 | Parameter         | Type | Required |  Description                   |
 |-------------------|------|----------|--------------------------------|
 | `type`            | str  | Yes      |  Must be `mass_queue/get_info` |
-| `entity_id`       | str  | Yes      |  Music assistant player entity |
+| `entity_id`       | str  | Yes      |  Music Assistant player entity |
 
 `mass_queue/download_and_encode_image`: Returns a single image for a media item as a Base64 encoded string. Useful when avoiding mixed-content or when accessing local media outside of your network
 
@@ -334,7 +334,7 @@ The WebSocket commands below can be used by custom cards/integrations along with
 | Parameter         | Type | Required |  Description                          |
 |-------------------|------|----------|---------------------------------------|
 | `type`            | str  | Yes      |  Must be `mass_queue/get_user_info`   |
-| `entity_id`       | str  | Yes      |  Music assistant player entity        |
+| `entity_id`       | str  | Yes      |  Music Assistant player entity        |
 | `username`        | str  | Yes      |  Username of user to return info for. |
 
 `mass_queue/get_queue_info`: Returns basic information for a player's queue.
@@ -342,7 +342,7 @@ The WebSocket commands below can be used by custom cards/integrations along with
 | Parameter         | Type | Required |  Description                          |
 |-------------------|------|----------|---------------------------------------|
 | `type`            | str  | Yes      |  Must be `mass_queue/get_queue_info`  |
-| `entity_id`       | str  | Yes      |  Music assistant player entity        |
+| `entity_id`       | str  | Yes      |  Music Assistant player entity        |
 
 `mass_queue/get_image`: Returns image URL
 
