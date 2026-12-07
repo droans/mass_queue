@@ -10,22 +10,12 @@ from music_assistant_models.media_items import (
     Album,
     Artist,
     ItemMapping,
-    MediaItemImage,
-    Playlist,
-    Podcast,
     Track,
 )
 
 from .const import (
-    ATTR_IMAGES,
-    ATTR_ITEM_ID,
     ATTR_MEDIA_CONTENT_ID,
-    ATTR_MEDIA_TYPE,
-    ATTR_METADATA,
-    ATTR_NAME,
     ATTR_QUEUE_ID,
-    ATTR_SORT_NAME,
-    ATTR_URI,
     CONF_DOWNLOAD_LOCAL,
     DEFAULT_QUEUE_ITEMS_LIMIT,
     DEFAULT_QUEUE_ITEMS_OFFSET,
@@ -34,11 +24,8 @@ from .const import (
 from .controller import MassQueueController
 from .models.mass_queue import MediaURI, generate_media_uri
 from .models.media_item import (
-    PlaylistItem,
-    PodcastEpisodeItem,
     RecommendationItem,
     RecommendationList,
-    TrackItem,
 )
 from .utils import (
     ensure_entity_exists,
@@ -52,8 +39,18 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from music_assistant_client import MusicAssistantClient
+    from music_assistant_models.media_items import (
+        MediaItemType,
+        Playlist,
+        Podcast,
+    )
 
-    from .models.media_item import QueueItemRecord
+    from .models.media_item import (
+        PlaylistItem,
+        PodcastEpisodeItem,
+        QueueItemRecord,
+        TrackItem,
+    )
 
 
 logger = logging.getLogger(__name__)
@@ -150,28 +147,28 @@ class MassQueueActions:
         msg = f"Got request to remove queue item ID {queue_item_id} on entity {entity_id}"
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.queue_command_delete(queue_id=queue_id, item_id_or_index=queue_item_id)
+        await self._client.player_queues.delete_item(queue_id=queue_id, item_id_or_index=queue_item_id)
 
     async def move_queue_item_up(self, *, entity_id: str, queue_item_id: str) -> None:
         """Move the selected item up one spot in the queue."""
         msg = f"Got request to move queue item ID {queue_item_id} up on entity {entity_id}"
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.queue_command_move_up(queue_id=queue_id, queue_item_id=queue_item_id)
+        await self._client.player_queues.move_up(queue_id=queue_id, queue_item_id=queue_item_id)
 
     async def move_queue_item_down(self, *, entity_id: str, queue_item_id: str) -> None:
         """Move the selected item down one spot in the queue."""
         msg = f"Got request to move queue item ID {queue_item_id} down on entity {entity_id}"
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.queue_command_move_down(queue_id=queue_id, queue_item_id=queue_item_id)
+        await self._client.player_queues.move_down(queue_id=queue_id, queue_item_id=queue_item_id)
 
     async def move_queue_item_next(self, *, entity_id: str, queue_item_id: str) -> None:
         """Move the selected item to the next spot in the queue."""
         msg = f"Got request to move queue item ID {queue_item_id} next on entity {entity_id}"
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.queue_command_move_next(queue_id=queue_id, queue_item_id=queue_item_id)
+        await self._client.player_queues.move_next(queue_id=queue_id, queue_item_id=queue_item_id)
 
     async def skip(self, *, entity_id: str, seconds: int) -> None:
         """Skip forwards/backwards by x seconds."""
@@ -250,23 +247,22 @@ class MassQueueActions:
         """Retrieve the recommendation items."""
         msg = f"Getting recommendation items for provider {provider}, item ID {item_id}"
         logger.debug(msg)
-        rec_items = await self._client.send_command(
-            "music/recommendations/items",
-            provider=provider,
-            item_id=item_id,
+        rec_items = cast(
+            "list[MediaItemType]",
+            await self._client.music.recommendation_items(provider=provider, item_id=item_id),
         )
-        rec_items = cast("list[dict[str, Any]]", rec_items)
         result = []
         for item in rec_items:
-            rec_item_id = item.get(ATTR_ITEM_ID, "")
-            name = item.get(ATTR_NAME, "")
-            uri = item.get(ATTR_URI, "")
-            sort_name = item.get(ATTR_SORT_NAME, "")
-            media_type = item.get(ATTR_MEDIA_TYPE, "")
-            metadata = item.get(ATTR_METADATA, {})
-            image_dicts = metadata.get(ATTR_IMAGES, [])
-            images = [MediaItemImage.from_dict(image) for image in image_dicts]
-            acceptable_images = [image for image in images if image.type == ImageType.THUMB]
+            rec_item_id = item.item_id
+            name = item.name
+            uri = item.uri
+            if not uri:
+                continue
+            sort_name = item.sort_name
+            media_type = item.media_type
+            metadata = item.metadata
+            images = metadata.images
+            acceptable_images = [image for image in images or [] if image.type == ImageType.THUMB]
             image_url = (
                 await get_image(
                     mass_client=self._client,
@@ -305,7 +301,7 @@ class MassQueueActions:
         msg = f"Setting group volume for {entity_id} to {volume_level}"
         logger.debug(msg)
         player_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.players.set_player_group_volume(player_id=player_id, volume_level=volume_level)
+        await self._client.players.group_volume(player_id=player_id, volume_level=volume_level)
 
     async def get_playlist_tracks(self, *, playlist_uri: str) -> list[PlaylistItem]:
         """Get the tracks in a playlist."""
@@ -425,7 +421,7 @@ class MassQueueActions:
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
         try:
-            return await self._client.music.similar_artists(item_id=item_id, provider_instance_id_or_domain=provider)  # ty: ignore[missing-attribute]
+            return await self._client.music.similar_artists(item_id=item_id, provider_instance_id_or_domain=provider)
         except AttributeError:
             # Older client version - use manual command.
             data = await self._client.send_command(
@@ -483,7 +479,7 @@ class MassQueueActions:
             raise ServiceValidationError(msg)
         items = queue.queue_items[current_index + 1 :]
         for item in items:
-            await self._client.player_queues.queue_command_delete(
+            await self._client.player_queues.delete_item(
                 queue_id=queue_id,
                 item_id_or_index=item.queue_item_id,
             )
@@ -498,7 +494,7 @@ class MassQueueActions:
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
         try:
-            data = await self._client.music.top_tracks(item_id, provider)  # ty: ignore[missing-attribute]
+            data = await self._client.music.top_tracks(item_id, provider)
         except AttributeError:
             # Older client version - use manual command.
             resp = await self._client.send_command(
@@ -523,7 +519,7 @@ class MassQueueActions:
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
         try:
-            return await self._client.music.top_albums(item_id, provider)  # ty: ignore[missing-attribute]
+            return await self._client.music.top_albums(item_id, provider)
         except AttributeError:
             # Older client version - use manual command.
             albums = await self._client.send_command(

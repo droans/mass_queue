@@ -8,7 +8,7 @@ requires-python = ">=3.14.10"
 dependencies = [
     "aiocache>=0.12.3",
     "homeassistant==2026.11.3",
-    "music-assistant-client==1.6.0",
+    "music-assistant-client==1.10.0",
     "pydantic>=2.14.4",
 ]
 
