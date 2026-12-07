@@ -1,7 +1,7 @@
 """Actions controller."""
 
 import logging
-from typing import TYPE_CHECKING, Any, Literal, cast, overload
+from typing import TYPE_CHECKING, Any, Literal, overload
 
 from homeassistant.core import callback
 from homeassistant.exceptions import ServiceValidationError
@@ -9,6 +9,7 @@ from music_assistant_models.enums import ImageType, MediaType
 from music_assistant_models.media_items import (
     Album,
     Artist,
+    BrowseFolder,
     ItemMapping,
     Track,
 )
@@ -40,7 +41,6 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from music_assistant_client import MusicAssistantClient
     from music_assistant_models.media_items import (
-        MediaItemType,
         Playlist,
         Podcast,
     )
@@ -247,10 +247,7 @@ class MassQueueActions:
         """Retrieve the recommendation items."""
         msg = f"Getting recommendation items for provider {provider}, item ID {item_id}"
         logger.debug(msg)
-        rec_items = cast(
-            "list[MediaItemType]",
-            await self._client.music.recommendation_items(provider=provider, item_id=item_id, user=username),
-        )
+        rec_items = await self._client.music.recommendation_items(provider=provider, item_id=item_id, user=username)
         result = []
         for item in rec_items:
             rec_item_id = item.item_id
@@ -260,9 +257,12 @@ class MassQueueActions:
                 continue
             sort_name = item.sort_name
             media_type = item.media_type
-            metadata = item.metadata
-            images = metadata.images
-            acceptable_images = [image for image in images or [] if image.type == ImageType.THUMB]
+            if not isinstance(item, (ItemMapping, BrowseFolder)):
+                metadata = item.metadata
+                images = metadata.images
+                acceptable_images = [image for image in images or [] if image.type == ImageType.THUMB]
+            else:
+                acceptable_images = None
             image_url = (
                 await get_image(
                     mass_client=self._client,
