@@ -154,7 +154,7 @@ async def api_fetch_image(
     force_download = msg.get(ATTR_FORCE_DOWNLOAD, False)
     log = f"Attempting to get image for URI {media_uri} (force download: {force_download})."
     logger.debug(log)
-    download_local = actions._download_local
+    download_local = actions._proxy_inaccessible
     client = actions._client
     media_item = await client.music.get_item_by_uri(uri=media_uri)
     image = client.music.get_media_item_image(item=media_item)

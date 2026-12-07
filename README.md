@@ -342,13 +342,6 @@ The WebSocket commands below can be used by custom cards/integrations along with
 | `type`            | str  | Yes      |  Must be `mass_queue/get_info` |
 | `entity_id`       | str  | Yes      |  Music Assistant player entity |
 
-`mass_queue/download_and_encode_image`: Returns a single image for a media item as a Base64 encoded string. Useful when avoiding mixed-content or when accessing local media outside of your network
-
-| Parameter         | Type | Required |  Description                                    |
-|-------------------|------|----------|-------------------------------------------------|
-| `type`            | str  | Yes      |  Must be `mass_queue/download_and_encode_image` |
-| `url`             | str  | Yes      |  URL of media to download.                      |
-
 `mass_queue/get_user_info`: Returns basic information for a given user.
 
 | Parameter         | Type | Required |  Description                          |
@@ -424,7 +417,7 @@ Local music providers are a bit different than cloud. When you are using Plex or
 
 However, there is a workaround!
 
-You may enable the `download_local` option by navigating to the integration's listing in Home Assistant and selecting the cog next to the entry. When this is enabled, the integration will attempt to download and encode the image for any item which does not have any images marked as `remotely_accessible`.
+You may enable the `download_local` option by navigating to the integration's listing in Home Assistant and selecting the cog next to the entry. When this is enabled, the integration will return a proxy URL for any images which are not marked as remotely accessible.
 
 This option will then return a new attribute for these queue items labeled `local_image_encoded`. Custom cards can then utilize this in their code in place of the image URL.
 

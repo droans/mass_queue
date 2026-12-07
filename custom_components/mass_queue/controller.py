@@ -211,7 +211,7 @@ class QueuesController:
         self._hass = hass
         self._client = mass_client
         self._config_entry = config_entry
-        self._download_local: bool = config_entry.options.get(CONF_DOWNLOAD_LOCAL, False)
+        self._proxy_inaccessible: bool = config_entry.options.get(CONF_DOWNLOAD_LOCAL, False)
         self.queues: dict[str, ControllerQueue] = {}
 
     def send_ha_event(self, *, event_data: dict | None = None, event_type: str = MASS_QUEUE_EVENT_DOMAIN):
@@ -295,11 +295,15 @@ class QueuesController:
         if update_queue_data:
             queue.queue_data = self.get_queue_data(queue_id=queue_id)
         if update_queue_items:
+            conf_entry_id = self._config_entry.entry_id
+            token = self._config_entry.runtime_data.token
             queue.queue_items = await self.get_queue_items(queue_id=queue_id)
-            queue.processed_queue_items = await process_queue_items(
+            queue.processed_queue_items = process_queue_items(
                 mass_client=self._client,
                 queue_items=queue.queue_items,
-                download_local=self._download_local,
+                config_enry_id=conf_entry_id,
+                token=token,
+                proxy_inaccessible=self._proxy_inaccessible,
             )
         msg = f"Queue {queue_id} updated."
         logger.debug(msg)
@@ -313,10 +317,14 @@ class QueuesController:
         logger.debug(msg)
         player_queue = self.get_queue_data(queue_id=queue_id)
         queue_items = await self.get_queue_items(queue_id=queue_id)
-        processed_queue_items = await process_queue_items(
+        conf_entry_id = self._config_entry.entry_id
+        token = self._config_entry.runtime_data.token
+        processed_queue_items = process_queue_items(
             mass_client=self._client,
             queue_items=queue_items,
-            download_local=self._download_local,
+            config_enry_id=conf_entry_id,
+            token=token,
+            proxy_inaccessible=self._proxy_inaccessible,
         )
         msg = f"Queue {queue_id} item length: {len(queue_items)} (processed: {len(processed_queue_items)})"
         logger.debug(msg)

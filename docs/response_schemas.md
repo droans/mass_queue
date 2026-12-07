@@ -104,12 +104,6 @@ type: str
 *See [music_assistant_models.auth.User](https://github.com/music-assistant/models/blob/0f2ad708ab26d2cc2ae008872afc00cd4a795380/music_assistant_models/auth.py#L29)*
 
 
-### DownloadAndEncodeImageResponseSchema
-
-```yaml
-<Base64 encoded string representation of image>
-```
-
 ## Sub-schemas
 
 ### QueueItemSchema
