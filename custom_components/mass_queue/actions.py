@@ -150,28 +150,28 @@ class MassQueueActions:
         msg = f"Got request to remove queue item ID {queue_item_id} on entity {entity_id}"
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.queue_command_delete(queue_id=queue_id, item_id_or_index=queue_item_id)
+        await self._client.player_queues.delete_item(queue_id=queue_id, item_id_or_index=queue_item_id)
 
     async def move_queue_item_up(self, *, entity_id: str, queue_item_id: str) -> None:
         """Move the selected item up one spot in the queue."""
         msg = f"Got request to move queue item ID {queue_item_id} up on entity {entity_id}"
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.queue_command_move_up(queue_id=queue_id, queue_item_id=queue_item_id)
+        await self._client.player_queues.move_up(queue_id=queue_id, queue_item_id=queue_item_id)
 
     async def move_queue_item_down(self, *, entity_id: str, queue_item_id: str) -> None:
         """Move the selected item down one spot in the queue."""
         msg = f"Got request to move queue item ID {queue_item_id} down on entity {entity_id}"
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.queue_command_move_down(queue_id=queue_id, queue_item_id=queue_item_id)
+        await self._client.player_queues.move_down(queue_id=queue_id, queue_item_id=queue_item_id)
 
     async def move_queue_item_next(self, *, entity_id: str, queue_item_id: str) -> None:
         """Move the selected item to the next spot in the queue."""
         msg = f"Got request to move queue item ID {queue_item_id} next on entity {entity_id}"
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.queue_command_move_next(queue_id=queue_id, queue_item_id=queue_item_id)
+        await self._client.player_queues.move_next(queue_id=queue_id, queue_item_id=queue_item_id)
 
     async def skip(self, *, entity_id: str, seconds: int) -> None:
         """Skip forwards/backwards by x seconds."""
@@ -483,7 +483,7 @@ class MassQueueActions:
             raise ServiceValidationError(msg)
         items = queue.queue_items[current_index + 1 :]
         for item in items:
-            await self._client.player_queues.queue_command_delete(
+            await self._client.player_queues.delete_item(
                 queue_id=queue_id,
                 item_id_or_index=item.queue_item_id,
             )
