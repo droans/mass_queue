@@ -106,6 +106,19 @@ class EntityInfoServerInformation(BaseModel):
     connection: EntityInfoServerConnectionInformation
 
 
+class PlayerControlEntities(BaseModel):
+    """Model for a list of entities for the player controls."""
+
+    favorite: str | None = None
+    crossfade: str | None = None
+    autoplay: str | None = None
+    bass: str | None = None
+    treble: str | None = None
+    loudness: str | None = None
+    night_mode: str | None = None
+    speech_enhancement: str | None = None
+
+
 class EntityInfoResponse(BaseModel):
     """Model for the response to an entity info request."""
 
@@ -123,6 +136,7 @@ class EntityInfoResponse(BaseModel):
     server: EntityInfoServerInformation
     synced_to: str | None
     type: PlayerType
+    control_entities: PlayerControlEntities
 
 
 class QueueInfoResponse(BaseModel):

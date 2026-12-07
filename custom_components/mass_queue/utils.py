@@ -26,6 +26,7 @@ from custom_components.mass_queue.models.mass_queue import (
     EntityInfoResponse,
     EntityInfoServerConnectionInformation,
     EntityInfoServerInformation,
+    PlayerControlEntities,
     QueueInfoResponse,
 )
 
@@ -42,6 +43,7 @@ from .const import (
     ATTR_QUEUE_ITEM_ID,
     ATTR_URI,
     DOWNLOAD_IMAGE_TIMEOUT,
+    ControlEntityTranslationKeys,
 )
 from .models.media_item import PlaylistItem, PodcastEpisodeItem, QueueItemRecord, TrackItem
 
@@ -49,6 +51,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from homeassistant.helpers.device_registry import DeviceEntry
+    from homeassistant.helpers.entity_registry import RegistryEntry
     from music_assistant_client import MusicAssistantClient
     from music_assistant_models.auth import User
     from music_assistant_models.media_items import (
@@ -392,6 +395,38 @@ def ensure_uri(call: ServiceCall) -> str:
     return uri
 
 
+def find_control_entity(entries: list[RegistryEntry], translation_key: ControlEntityTranslationKeys) -> str | None:
+    """Finds the control entity for a device via the translation key."""
+    for entry in entries:
+        if entry.translation_key == translation_key:
+            return entry.entity_id
+    return None
+
+
+def get_control_entities(entity_id: str) -> PlayerControlEntities:
+    """Get the control entities for a player via its entity ID."""
+    hass = async_get_hass()
+    registry = er.async_get(hass)
+    entry = registry.async_get(entity_id)
+    if not entry:
+        return PlayerControlEntities()
+    device_id = entry.device_id
+    if not device_id:
+        return PlayerControlEntities()
+    entries = er.async_entries_for_device(registry, device_id=device_id)
+
+    return PlayerControlEntities(
+        favorite=find_control_entity(entries, ControlEntityTranslationKeys.FAVORITE),
+        crossfade=find_control_entity(entries, ControlEntityTranslationKeys.CROSSFADE),
+        autoplay=find_control_entity(entries, ControlEntityTranslationKeys.AUTOPLAY),
+        bass=find_control_entity(entries, ControlEntityTranslationKeys.BASS),
+        treble=find_control_entity(entries, ControlEntityTranslationKeys.TREBLE),
+        loudness=find_control_entity(entries, ControlEntityTranslationKeys.LOUDNESS),
+        night_mode=find_control_entity(entries, ControlEntityTranslationKeys.NIGHT_MODE),
+        speech_enhancement=find_control_entity(entries, ControlEntityTranslationKeys.SPEECH_ENHANCEMENT),
+    )
+
+
 def get_entity_info(hass: HomeAssistant, entity_id: str) -> EntityInfoResponse:
     """Retrieve information on an entity."""
     client = get_mass_client(entity_id)
@@ -468,6 +503,7 @@ def get_entity_info(hass: HomeAssistant, entity_id: str) -> EntityInfoResponse:
         server=EntityInfoServerInformation(connection=server_connection),
         synced_to=synced_to,
         type=player_type,
+        control_entities=get_control_entities(entity_id),
     )
 
 
