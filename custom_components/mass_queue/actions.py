@@ -69,7 +69,7 @@ class MassQueueActions:
         self._hass = hass
         self._client = mass_client
         self._config_entry = config_entry
-        self._download_local = config_entry.options.get(CONF_DOWNLOAD_LOCAL, False)
+        self._proxy_inaccessible = config_entry.options.get(CONF_DOWNLOAD_LOCAL, False)
         self._controller = MassQueueController(hass, mass_client, config_entry)
 
     def setup_controller(self):
@@ -245,7 +245,7 @@ class MassQueueActions:
         for rec in filtered_recommendations:
             items = await self.get_recommendation_items(provider=rec.provider, item_id=rec.item_id, username=username)
             image = (
-                await get_image(mass_client=self._client, image=rec.image, download_local=self._download_local)
+                await get_image(mass_client=self._client, image=rec.image, download_local=self._proxy_inaccessible)
                 if rec.image
                 else None
             )
@@ -293,7 +293,7 @@ class MassQueueActions:
                 await get_image(
                     mass_client=self._client,
                     image=acceptable_images[0],
-                    download_local=self._download_local,
+                    download_local=self._proxy_inaccessible,
                 )
                 if acceptable_images
                 else None
@@ -343,10 +343,12 @@ class MassQueueActions:
             provider_instance_id_or_domain=provider,
             user=username,
         )
-        return await process_playlist_items(
+        return process_playlist_items(
             mass_client=self._client,
             track_items=resp,
-            download_local=self._download_local,
+            config_entry_id=self._config_entry.entry_id,
+            token=self._config_entry.runtime_data.token,
+            proxy_inaccessible=self._proxy_inaccessible,
         )
 
     async def get_album_tracks(self, *, album_uri: str, username: str | None = None) -> list[TrackItem]:
@@ -363,10 +365,12 @@ class MassQueueActions:
             provider_instance_id_or_domain=provider,
             user=username,
         )
-        return await process_track_items(
+        return process_track_items(
             mass_client=self._client,
             track_items=resp,
-            download_local=self._download_local,
+            config_entry_id=self._config_entry.entry_id,
+            token=self._config_entry.runtime_data.token,
+            proxy_inaccessible=self._proxy_inaccessible,
         )
 
     async def get_artist_tracks(self, *, artist_uri: str, username: str | None = None) -> list[TrackItem]:
@@ -383,10 +387,12 @@ class MassQueueActions:
             provider_instance_id_or_domain=provider,
             user=username,
         )
-        return await process_track_items(
+        return process_track_items(
             mass_client=self._client,
             track_items=resp,
-            download_local=self._download_local,
+            config_entry_id=self._config_entry.entry_id,
+            token=self._config_entry.runtime_data.token,
+            proxy_inaccessible=self._proxy_inaccessible,
         )
 
     async def get_podcast_episodes(self, *, podcast_uri: str, username: str | None = None) -> list[PodcastEpisodeItem]:
@@ -403,10 +409,12 @@ class MassQueueActions:
             provider_instance_id_or_domain=provider,
             user=username,
         )
-        return await process_podcast_episodes(
+        return process_podcast_episodes(
             mass_client=self._client,
             podcast_episodes=resp,
-            download_local=self._download_local,
+            config_entry_id=self._config_entry.entry_id,
+            token=self._config_entry.runtime_data.token,
+            proxy_inaccessible=self._proxy_inaccessible,
         )
 
     async def get_album(self, *, album_uri: str, username: str | None = None) -> Album:
@@ -508,10 +516,12 @@ class MassQueueActions:
                 provider_instance_id_or_domain=provider,
             )
             data = [Track.from_dict(track) for track in resp]
-        return await process_track_items(
+        return process_track_items(
             mass_client=self._client,
             track_items=data,
-            download_local=self._download_local,
+            config_entry_id=self._config_entry.entry_id,
+            token=self._config_entry.runtime_data.token,
+            proxy_inaccessible=self._proxy_inaccessible,
         )
 
     async def remove_playlist_tracks(
@@ -569,10 +579,12 @@ class MassQueueActions:
                 provider_instance_id_or_domain=provider,
             )
             data = [Track.from_dict(item) for item in resp]
-        return await process_track_items(
+        return process_track_items(
             mass_client=self._client,
             track_items=data,
-            download_local=self._download_local,
+            config_entry_id=self._config_entry.entry_id,
+            token=self._config_entry.runtime_data.token,
+            proxy_inaccessible=self._proxy_inaccessible,
         )
 
     async def get_artist_top_albums(self, *, artist_uri: str) -> list[Album]:
@@ -621,10 +633,12 @@ class MassQueueActions:
             provider_instance_id_or_domain=DYNAMIC_PLAYLIST_PROVIDER_ID,
             user=username,
         )
-        return await process_track_items(
+        return process_track_items(
             mass_client=self._client,
             track_items=resp,
-            download_local=self._download_local,
+            config_entry_id=self._config_entry.entry_id,
+            token=self._config_entry.runtime_data.token,
+            proxy_inaccessible=self._proxy_inaccessible,
         )
 
     @overload

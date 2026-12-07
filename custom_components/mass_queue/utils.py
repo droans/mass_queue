@@ -1,8 +1,8 @@
 """Controllers for the queue and players cache."""
 
-import asyncio
 import base64
 import logging
+import urllib.parse
 from typing import TYPE_CHECKING, cast, overload
 
 from aiocache.decorators import cached
@@ -101,62 +101,84 @@ def get_actions_controller(
     return runtime_data.actions
 
 
-async def process_playlist_items(
+def process_playlist_items(
     *,
     mass_client: MusicAssistantClient,
     track_items: Sequence[Track | Radio | PodcastEpisode | Audiobook | SoundEffect],
-    download_local: bool,
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
 ) -> list[PlaylistItem]:
     """Process the playlist items for responses."""
-    coros = [
-        process_playlist_item(mass_client=mass_client, track_item=track_item, download_local=download_local)
+    return [
+        process_playlist_item(
+            mass_client=mass_client,
+            track_item=track_item,
+            config_entry_id=config_entry_id,
+            token=token,
+            proxy_inaccessible=proxy_inaccessible,
+        )
         for track_item in track_items
     ]
-    return await asyncio.gather(*coros)
 
 
-async def process_playlist_item(
+def process_playlist_item(
     *,
     mass_client: MusicAssistantClient,
     track_item: Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
-    download_local: bool,
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
 ) -> PlaylistItem:
     """Process a single playlist item for response."""
-    processed_track = await process_track_item(
+    processed_track = process_track_item(
         mass_client=mass_client,
         track_item=track_item,
-        download_local=download_local,
+        config_entry_id=config_entry_id,
+        token=token,
+        proxy_inaccessible=proxy_inaccessible,
     )
     dumped = processed_track.model_dump()
     dumped[ATTR_POSITION] = track_item.position
     return PlaylistItem.model_validate(dumped)
 
 
-async def process_podcast_episodes(
+def process_podcast_episodes(
     *,
     mass_client: MusicAssistantClient,
     podcast_episodes: Sequence[PodcastEpisode],
-    download_local: bool,
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
 ) -> list[PodcastEpisodeItem]:
     """Process the podcast episodes for responses."""
-    coros = [
-        process_podcast_episode(mass_client=mass_client, podcast_episode=podcast_episode, download_local=download_local)
+    return [
+        process_podcast_episode(
+            mass_client=mass_client,
+            podcast_episode=podcast_episode,
+            config_entry_id=config_entry_id,
+            token=token,
+            proxy_inaccessible=proxy_inaccessible,
+        )
         for podcast_episode in podcast_episodes
     ]
-    return await asyncio.gather(*coros)
 
 
-async def process_podcast_episode(
+def process_podcast_episode(
     *,
     mass_client: MusicAssistantClient,
     podcast_episode: PodcastEpisode,
-    download_local: bool,
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
 ) -> PodcastEpisodeItem:
     """Process a single podcast episode for response."""
-    image = await get_image_for_item(
+    image = get_image_url_or_proxy(
         mass_client=mass_client,
-        queue_item=podcast_episode,
-        download_local=download_local,
+        media_item=podcast_episode,
+        config_entry_id=config_entry_id,
+        token=token,
+        proxy_inaccessible=proxy_inaccessible,
     )
     media_title = podcast_episode.name
     media_content_id = podcast_episode.uri or ""
@@ -175,31 +197,42 @@ async def process_podcast_episode(
     )
 
 
-async def process_track_items(
+def process_track_items(
     *,
     mass_client: MusicAssistantClient,
     track_items: Sequence[Track | Radio | PodcastEpisode | Audiobook | SoundEffect],
-    download_local: bool,
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
 ) -> list[TrackItem]:
     """Process the track items for responses."""
-    coros = [
-        process_track_item(mass_client=mass_client, track_item=track_item, download_local=download_local)
+    return [
+        process_track_item(
+            mass_client=mass_client,
+            track_item=track_item,
+            config_entry_id=config_entry_id,
+            token=token,
+            proxy_inaccessible=proxy_inaccessible,
+        )
         for track_item in track_items
     ]
-    return await asyncio.gather(*coros)
 
 
-async def process_track_item(
+def process_track_item(
     *,
     mass_client: MusicAssistantClient,
     track_item: Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
-    download_local: bool,
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
 ) -> TrackItem:
     """Process a single track item for response."""
-    image = await get_image_for_item(
+    image = get_image_url_or_proxy(
         mass_client=mass_client,
-        queue_item=track_item,
-        download_local=download_local,
+        media_item=track_item,
+        config_entry_id=config_entry_id,
+        token=token,
+        proxy_inaccessible=proxy_inaccessible,
     )
     album = cast("Album | None", track_item.album) if hasattr(track_item, "album") else None
     media_album_name = album.name if album else None
@@ -219,31 +252,42 @@ async def process_track_item(
     )
 
 
-async def process_queue_items(
+def process_queue_items(
     *,
     mass_client: MusicAssistantClient,
     queue_items: Sequence[QueueItem],
-    download_local: bool,
+    config_enry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
 ) -> list[QueueItemRecord]:
     """Process queue items."""
-    coros = [
-        process_queue_item(mass_client=mass_client, queue_item=queue_item, download_local=download_local)
+    return [
+        process_queue_item(
+            mass_client=mass_client,
+            queue_item=queue_item,
+            config_entry_id=config_enry_id,
+            token=token,
+            proxy_inaccessible=proxy_inaccessible,
+        )
         for queue_item in queue_items
     ]
-    return await asyncio.gather(*coros)
 
 
-async def process_queue_item(
+def process_queue_item(
     *,
     mass_client: MusicAssistantClient,
     queue_item: QueueItem,
-    download_local: bool,
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
 ) -> QueueItemRecord:
     """Process a single queue item."""
-    image = await get_image_for_item(
+    image = get_image_url_or_proxy(
         mass_client=mass_client,
-        queue_item=queue_item,
-        download_local=download_local,
+        media_item=queue_item,
+        config_entry_id=config_entry_id,
+        token=token,
+        proxy_inaccessible=proxy_inaccessible,
     )
     media_item = queue_item.media_item
     album_name = get_media_album_name(media_item=media_item)
@@ -259,6 +303,28 @@ async def process_queue_item(
         media_content_id=media_content_id or "",
         media_image=image or "",
         favorite=favorite,
+    )
+
+
+def get_image_url_or_proxy(
+    *,
+    mass_client: MusicAssistantClient,
+    media_item: QueueItem | Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
+    config_entry_id: str,
+    token: str,
+    image_type: ImageType = ImageType.THUMB,
+    proxy_inaccessible: bool,
+) -> str | None:
+    """Retrieves the image URL or proxied image if unavailable."""
+    media_image = mass_client.music.get_media_item_image(media_item, type=image_type)
+    if not media_image:
+        return None
+    if media_image.remotely_accessible:
+        return mass_client.get_image_url(media_image)
+    return (
+        get_image_proxy_url(media_item=media_item, config_entry_id=config_entry_id, token=token)
+        if proxy_inaccessible
+        else None
     )
 
 
@@ -540,3 +606,16 @@ async def get_user_info(entity_id: str, username: str) -> User | None:
     if filtered:
         return filtered[0]
     return None
+
+
+def get_image_proxy_url(
+    media_item: QueueItem | Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
+    config_entry_id: str,
+    token: str,
+) -> str | None:
+    """Get the proxy API URL for an image."""
+    uri = media_item.uri
+    if not uri:
+        return None
+    encoded_uri = urllib.parse.quote(uri, safe="")
+    return f"/api/mass_queue_proxy/image/{config_entry_id}/{encoded_uri}?token={token}"
