@@ -425,7 +425,7 @@ class MassQueueActions:
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
         try:
-            return await self._client.music.similar_artists(item_id=item_id, provider_instance_id_or_domain=provider)  # ty: ignore[missing-attribute]
+            return await self._client.music.similar_artists(item_id=item_id, provider_instance_id_or_domain=provider)
         except AttributeError:
             # Older client version - use manual command.
             data = await self._client.send_command(
@@ -498,7 +498,7 @@ class MassQueueActions:
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
         try:
-            data = await self._client.music.top_tracks(item_id, provider)  # ty: ignore[missing-attribute]
+            data = await self._client.music.top_tracks(item_id, provider)
         except AttributeError:
             # Older client version - use manual command.
             resp = await self._client.send_command(
@@ -523,7 +523,7 @@ class MassQueueActions:
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
         try:
-            return await self._client.music.top_albums(item_id, provider)  # ty: ignore[missing-attribute]
+            return await self._client.music.top_albums(item_id, provider)
         except AttributeError:
             # Older client version - use manual command.
             albums = await self._client.send_command(

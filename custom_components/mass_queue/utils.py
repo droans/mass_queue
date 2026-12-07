@@ -17,9 +17,6 @@ from music_assistant_models.enums import ImageType
 from music_assistant_models.media_items import (
     Album,
     Audiobook,
-    MediaItemImage,
-    PlayableMediaItemType,
-    PodcastEpisode,
     Track,
 )
 
@@ -49,9 +46,18 @@ from .const import (
 from .models.media_item import PlaylistItem, PodcastEpisodeItem, QueueItemRecord, TrackItem
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from homeassistant.helpers.device_registry import DeviceEntry
     from music_assistant_client import MusicAssistantClient
     from music_assistant_models.auth import User
+    from music_assistant_models.media_items import (
+        MediaItemImage,
+        PlayableMediaItemType,
+        PodcastEpisode,
+        Radio,
+        SoundEffect,
+    )
     from music_assistant_models.queue_item import QueueItem
 
     from . import MusicAssistantQueueEntryData
@@ -95,7 +101,7 @@ def get_actions_controller(
 async def process_playlist_items(
     *,
     mass_client: MusicAssistantClient,
-    track_items: list[Track],
+    track_items: Sequence[Track | Radio | PodcastEpisode | Audiobook | SoundEffect],
     download_local: bool,
 ) -> list[PlaylistItem]:
     """Process the playlist items for responses."""
@@ -109,7 +115,7 @@ async def process_playlist_items(
 async def process_playlist_item(
     *,
     mass_client: MusicAssistantClient,
-    track_item: Track,
+    track_item: Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
     download_local: bool,
 ) -> PlaylistItem:
     """Process a single playlist item for response."""
@@ -126,7 +132,7 @@ async def process_playlist_item(
 async def process_podcast_episodes(
     *,
     mass_client: MusicAssistantClient,
-    podcast_episodes: list[PodcastEpisode],
+    podcast_episodes: Sequence[PodcastEpisode],
     download_local: bool,
 ) -> list[PodcastEpisodeItem]:
     """Process the podcast episodes for responses."""
@@ -169,7 +175,7 @@ async def process_podcast_episode(
 async def process_track_items(
     *,
     mass_client: MusicAssistantClient,
-    track_items: list[Track],
+    track_items: Sequence[Track | Radio | PodcastEpisode | Audiobook | SoundEffect],
     download_local: bool,
 ) -> list[TrackItem]:
     """Process the track items for responses."""
@@ -183,7 +189,7 @@ async def process_track_items(
 async def process_track_item(
     *,
     mass_client: MusicAssistantClient,
-    track_item: Track,
+    track_item: Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
     download_local: bool,
 ) -> TrackItem:
     """Process a single track item for response."""
@@ -192,13 +198,13 @@ async def process_track_item(
         queue_item=track_item,
         download_local=download_local,
     )
-    album = track_item.album
+    album = cast("Album | None", track_item.album) if hasattr(track_item, "album") else None
     media_album_name = album.name if album else None
     media_title = track_item.name
     media_content_id = track_item.uri or ""
     favorite = track_item.favorite or False
     artists = get_media_artists_string(track_item)
-    duration = track_item.duration
+    duration = track_item.duration or 0
     return TrackItem(
         media_title=media_title,
         media_content_id=media_content_id,
@@ -213,7 +219,7 @@ async def process_track_item(
 async def process_queue_items(
     *,
     mass_client: MusicAssistantClient,
-    queue_items: list[QueueItem],
+    queue_items: Sequence[QueueItem],
     download_local: bool,
 ) -> list[QueueItemRecord]:
     """Process queue items."""
@@ -277,7 +283,7 @@ def get_media_album_name(media_item: PlayableMediaItemType | None) -> str:
 async def get_image_for_item(
     *,
     mass_client: MusicAssistantClient,
-    queue_item: QueueItem | Track | PodcastEpisode,
+    queue_item: QueueItem | Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
     download_local: bool,
     image_type: ImageType = ImageType.THUMB,
 ) -> str | None:
