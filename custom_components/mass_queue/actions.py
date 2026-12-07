@@ -142,47 +142,47 @@ class MassQueueActions:
         logger.debug(msg)
         return queue.processed_queue_items[offset : offset + limit]
 
-    async def remove_queue_item(self, *, entity_id: str, queue_item_id: str) -> None:
+    async def remove_queue_item(self, *, entity_id: str, queue_item_id: str, username: str | None=None) -> None:
         """Remove selected item from the queue."""
         msg = f"Got request to remove queue item ID {queue_item_id} on entity {entity_id}"
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.delete_item(queue_id=queue_id, item_id_or_index=queue_item_id)
+        await self._client.player_queues.delete_item(queue_id=queue_id, item_id_or_index=queue_item_id, user=username)
 
-    async def move_queue_item_up(self, *, entity_id: str, queue_item_id: str) -> None:
+    async def move_queue_item_up(self, *, entity_id: str, queue_item_id: str, username: str | None=None) -> None:
         """Move the selected item up one spot in the queue."""
         msg = f"Got request to move queue item ID {queue_item_id} up on entity {entity_id}"
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.move_up(queue_id=queue_id, queue_item_id=queue_item_id)
+        await self._client.player_queues.move_item(queue_id=queue_id, queue_item_id=queue_item_id, pos_shift=-1, user=username)
 
-    async def move_queue_item_down(self, *, entity_id: str, queue_item_id: str) -> None:
+    async def move_queue_item_down(self, *, entity_id: str, queue_item_id: str, username: str | None=None) -> None:
         """Move the selected item down one spot in the queue."""
         msg = f"Got request to move queue item ID {queue_item_id} down on entity {entity_id}"
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.move_down(queue_id=queue_id, queue_item_id=queue_item_id)
+        await self._client.player_queues.move_item(queue_id=queue_id, queue_item_id=queue_item_id, pos_shift=1, user=username)
 
-    async def move_queue_item_next(self, *, entity_id: str, queue_item_id: str) -> None:
+    async def move_queue_item_next(self, *, entity_id: str, queue_item_id: str, username: str | None=None) -> None:
         """Move the selected item to the next spot in the queue."""
         msg = f"Got request to move queue item ID {queue_item_id} next on entity {entity_id}"
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.move_next(queue_id=queue_id, queue_item_id=queue_item_id)
+        await self._client.player_queues.move_item(queue_id=queue_id, queue_item_id=queue_item_id, pos_shift=0, user=username)
 
-    async def skip(self, *, entity_id: str, seconds: int) -> None:
+    async def skip(self, *, entity_id: str, seconds: int, username: str | None=None) -> None:
         """Skip forwards/backwards by x seconds."""
         msg = f"Got request to skip {seconds} seconds on player {entity_id}."
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.skip(queue_id=queue_id, seconds=seconds)
+        await self._client.player_queues.skip(queue_id=queue_id, seconds=seconds, user=username)
 
-    async def play_queue_item(self, *, entity_id: str, queue_item_id: str) -> None:
+    async def play_queue_item(self, *, entity_id: str, queue_item_id: str, username: str | None=None) -> None:
         """Play selected item in the queue."""
         msg = f"Got request to play queue item ID {queue_item_id} on {entity_id}"
         logger.debug(msg)
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.player_queues.play_index(queue_id=queue_id, index=queue_item_id)
+        await self._client.player_queues.play_index(queue_id=queue_id, index=queue_item_id, user=username)
 
     async def send_command(self, *, command: str, data: dict) -> Any:
         """Send a command to Music Assistant."""
@@ -205,11 +205,11 @@ class MassQueueActions:
         media_type = MediaType(uri.media_type)
         await self._client.music.remove_item_from_favorites(media_type=media_type, library_item_id=uri.item_id)
 
-    async def get_recommendations(self, *, providers: list[str] | None) -> list[RecommendationList]:
+    async def get_recommendations(self, *, providers: list[str] | None, username: str | None=None) -> list[RecommendationList]:
         """Get recommendations from the passed providers."""
         msg = f"Getting recommendations from providers {providers}"
         logger.debug(msg)
-        recs = await self._client.music.recommendations()
+        recs = await self._client.music.recommendations(user=username)
         if providers:
             rec_providers = {rec.provider for rec in recs}
             used_rec_providers = {
@@ -223,7 +223,7 @@ class MassQueueActions:
             filtered_recommendations = recs
         result = []
         for rec in filtered_recommendations:
-            items = await self.get_recommendation_items(provider=rec.provider, item_id=rec.item_id)
+            items = await self.get_recommendation_items(provider=rec.provider, item_id=rec.item_id, username=username)
             image = (
                 await get_image(mass_client=self._client, image=rec.image, download_local=self._download_local)
                 if rec.image
@@ -243,13 +243,13 @@ class MassQueueActions:
             )
         return result
 
-    async def get_recommendation_items(self, *, provider: str, item_id: str) -> list[RecommendationItem]:
+    async def get_recommendation_items(self, *, provider: str, item_id: str, username: str | None=None) -> list[RecommendationItem]:
         """Retrieve the recommendation items."""
         msg = f"Getting recommendation items for provider {provider}, item ID {item_id}"
         logger.debug(msg)
         rec_items = cast(
             "list[MediaItemType]",
-            await self._client.music.recommendation_items(provider=provider, item_id=item_id),
+            await self._client.music.recommendation_items(provider=provider, item_id=item_id, user=username),
         )
         result = []
         for item in rec_items:
@@ -303,7 +303,7 @@ class MassQueueActions:
         player_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
         await self._client.players.group_volume(player_id=player_id, volume_level=volume_level)
 
-    async def get_playlist_tracks(self, *, playlist_uri: str) -> list[PlaylistItem]:
+    async def get_playlist_tracks(self, *, playlist_uri: str, username: str | None=None) -> list[PlaylistItem]:
         """Get the tracks in a playlist."""
         msg = f"Getting playlist tracks for URI {playlist_uri}"
         logger.debug(msg)
@@ -312,14 +312,14 @@ class MassQueueActions:
         item_id = uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
-        resp = await self._client.music.get_playlist_tracks(item_id=item_id, provider_instance_id_or_domain=provider)
+        resp = await self._client.music.get_playlist_tracks(item_id=item_id, provider_instance_id_or_domain=provider, user=username)
         return await process_playlist_items(
             mass_client=self._client,
             track_items=resp,
             download_local=self._download_local,
         )
 
-    async def get_album_tracks(self, *, album_uri: str) -> list[TrackItem]:
+    async def get_album_tracks(self, *, album_uri: str, username: str | None=None) -> list[TrackItem]:
         """Get the tracks on an album."""
         msg = f"Getting album tracks for URI {album_uri}"
         logger.debug(msg)
@@ -328,14 +328,14 @@ class MassQueueActions:
         item_id = proper_uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
-        resp = await self._client.music.get_album_tracks(item_id=item_id, provider_instance_id_or_domain=provider)
+        resp = await self._client.music.get_album_tracks(item_id=item_id, provider_instance_id_or_domain=provider, user=username)
         return await process_track_items(
             mass_client=self._client,
             track_items=resp,
             download_local=self._download_local,
         )
 
-    async def get_artist_tracks(self, *, artist_uri: str) -> list[TrackItem]:
+    async def get_artist_tracks(self, *, artist_uri: str, username: str | None=None) -> list[TrackItem]:
         """Get the tracks for an artist."""
         msg = f"Getting tracks for artist URI {artist_uri}"
         logger.debug(msg)
@@ -344,14 +344,14 @@ class MassQueueActions:
         item_id = proper_uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
-        resp = await self._client.music.get_artist_tracks(item_id=item_id, provider_instance_id_or_domain=provider)
+        resp = await self._client.music.get_artist_tracks(item_id=item_id, provider_instance_id_or_domain=provider, user=username)
         return await process_track_items(
             mass_client=self._client,
             track_items=resp,
             download_local=self._download_local,
         )
 
-    async def get_podcast_episodes(self, *, podcast_uri: str) -> list[PodcastEpisodeItem]:
+    async def get_podcast_episodes(self, *, podcast_uri: str, username: str | None=None) -> list[PodcastEpisodeItem]:
         """Retrieve episodes for a podcast."""
         msg = f"Getting episodes for podcast URI {podcast_uri}"
         logger.debug(msg)
@@ -360,14 +360,14 @@ class MassQueueActions:
         item_id = proper_uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
-        resp = await self._client.music.get_podcast_episodes(item_id=item_id, provider_instance_id_or_domain=provider)
+        resp = await self._client.music.get_podcast_episodes(item_id=item_id, provider_instance_id_or_domain=provider, user=username)
         return await process_podcast_episodes(
             mass_client=self._client,
             podcast_episodes=resp,
             download_local=self._download_local,
         )
 
-    async def get_album(self, *, album_uri: str) -> Album:
+    async def get_album(self, *, album_uri: str, username: str | None=None) -> Album:
         """Retrieve details for an album."""
         msg = f"Getting details for album {album_uri}"
         logger.debug(msg)
@@ -376,9 +376,9 @@ class MassQueueActions:
         item_id = uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
-        return await self._client.music.get_album(item_id=item_id, provider_instance_id_or_domain=provider)
+        return await self._client.music.get_album(item_id=item_id, provider_instance_id_or_domain=provider, user=username)
 
-    async def get_artist(self, *, artist_uri: str) -> Artist:
+    async def get_artist(self, *, artist_uri: str, username: str | None=None) -> Artist:
         """Retrieve details for an artist."""
         msg = f"Getting details for artist {artist_uri}"
         logger.debug(msg)
@@ -387,9 +387,9 @@ class MassQueueActions:
         item_id = uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
-        return await self._client.music.get_artist(item_id=item_id, provider_instance_id_or_domain=provider)
+        return await self._client.music.get_artist(item_id=item_id, provider_instance_id_or_domain=provider, user=username)
 
-    async def get_playlist(self, *, playlist_uri: str) -> Playlist:
+    async def get_playlist(self, *, playlist_uri: str, username: str | None=None) -> Playlist:
         """Retrieve details for a playlist."""
         msg = f"Getting details for playlist {playlist_uri}"
         logger.debug(msg)
@@ -398,9 +398,9 @@ class MassQueueActions:
         item_id = uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
-        return await self._client.music.get_playlist(item_id=item_id, provider_instance_id_or_domain=provider)
+        return await self._client.music.get_playlist(item_id=item_id, provider_instance_id_or_domain=provider, user=username)
 
-    async def get_podcast(self, *, podcast_uri: str) -> Podcast:
+    async def get_podcast(self, *, podcast_uri: str, username: str | None=None) -> Podcast:
         """Retrieve details for a podcast."""
         msg = f"Getting details for podcast {podcast_uri}"
         logger.debug(msg)
@@ -409,7 +409,7 @@ class MassQueueActions:
         item_id = uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
-        return await self._client.music.get_podcast(item_id=item_id, provider_instance_id_or_domain=provider)
+        return await self._client.music.get_podcast(item_id=item_id, provider_instance_id_or_domain=provider, user=username)
 
     async def get_similar_artists(self, *, artist_uri: str) -> list[Artist]:
         """Retrieve a list of similar artists."""
@@ -456,16 +456,17 @@ class MassQueueActions:
             download_local=self._download_local,
         )
 
-    async def remove_playlist_tracks(self, *, playlist_id: str | int, positions_to_remove: list[int]) -> None:
+    async def remove_playlist_tracks(self, *, playlist_id: str | int, positions_to_remove: list[int], username: str | None=None) -> None:
         """Remove one or more items from a playlist based on position."""
         msg = f"Removing from {playlist_id} items at positions {positions_to_remove}"
         logger.debug(msg)
         await self._client.music.remove_playlist_tracks(
             db_playlist_id=playlist_id,
             positions_to_remove=tuple(positions_to_remove),
+            user=username,
         )
 
-    async def clear_queue_from_here(self, *, entity_id: str) -> None:
+    async def clear_queue_from_here(self, *, entity_id: str, username: str | None=None) -> None:
         """Clear queue after current position."""
         queue_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
         queue = self._controller.queues.get_queue(queue_id)
@@ -482,6 +483,7 @@ class MassQueueActions:
             await self._client.player_queues.delete_item(
                 queue_id=queue_id,
                 item_id_or_index=item.queue_item_id,
+                user=username,
             )
 
     async def get_artist_top_tracks(self, *, artist_uri: str) -> list[TrackItem]:
@@ -529,7 +531,7 @@ class MassQueueActions:
             )
             return [Album.from_dict(album) for album in albums]
 
-    async def get_artist_albums(self, *, artist_uri: str) -> list[Album]:
+    async def get_artist_albums(self, *, artist_uri: str, username: str | None=None) -> list[Album]:
         """Retrieve the albums for an artist."""
         msg = f"Getting albums for artist URI {artist_uri}"
         logger.debug(msg)
@@ -538,20 +540,22 @@ class MassQueueActions:
         item_id = proper_uri.item_id
         msg = f"Provider: {provider}, item ID: {item_id}"
         logger.debug(msg)
-        return await self._client.music.get_artist_albums(item_id, provider)
+        return await self._client.music.get_artist_albums(item_id, provider, user=username)
 
-    async def get_dynamic_playlist(self, uri: str) -> Playlist:
+    async def get_dynamic_playlist(self, uri: str, username: str | None=None) -> Playlist:
         """Retrieve the details for a dynamic playlist based on the URI passed."""
         return await self._client.music.get_playlist(
             item_id=uri,
             provider_instance_id_or_domain=DYNAMIC_PLAYLIST_PROVIDER_ID,
+            user=username,
         )
 
-    async def get_dynamic_playlist_tracks(self, uri: str) -> list[TrackItem]:
+    async def get_dynamic_playlist_tracks(self, uri: str, username: str | None=None) -> list[TrackItem]:
         """Retrieve the tracks for a dynamic playlist based on the URI passed."""
         resp = await self._client.music.get_playlist_tracks(
             item_id=uri,
             provider_instance_id_or_domain=DYNAMIC_PLAYLIST_PROVIDER_ID,
+            user=username,
         )
         return await process_track_items(
             mass_client=self._client,

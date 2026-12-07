@@ -44,7 +44,7 @@ The response schemas for all new actions and WebSocket commands can be found at 
 
 | Parameter       | Type | Required | Default                     | Description                                                                                                                                                      |
 |-----------------|------|----------|-----------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `entity`        | str  | Yes      | n/a                         | Music assistant player entity                                                                                                                                    |
+| `entity`        | str  | Yes      | n/a                         | Music Assistant player entity                                                                                                                                    |
 | `limit`         | int  | No       | 500                         | Number of items in queue to return                                                                                                                               |
 | `offset`        | int  | No       | n/a                         | Location in queue to start where zero equals the first item in queue, not the current item. By default, will start with five items before actively playing item. |
 | `limit_before`  | int  | No       | 5                           | Number of items to pull before current active item in queue.                                                                                                     |
@@ -70,58 +70,64 @@ media_player.music_assistant_speaker:
 
 `mass_queue.remove_queue_item`: Removes an item out of the queue
 
-| Parameter       | Type | Required | Default | Description                                    |
-|-----------------|------|----------|---------|------------------------------------------------|
-| `entity`        | str  | Yes      | n/a     | Music assistant player entity                  |
-| `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item. |
+| Parameter       | Type | Required | Default | Description                                      |
+|-----------------|------|----------|---------|--------------------------------------------------|
+| `entity`        | str  | Yes      | n/a     | Music Assistant player entity                    |
+| `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item.   |
+| `username`      | str  | Yes      | n/a     | Music Assistant username to use for the request. |
 
 `mass_queue.play_queue_item`: Plays the given item for the queue
 
-| Parameter       | Type | Required | Default | Description                                    |
-|-----------------|------|----------|---------|------------------------------------------------|
-| `entity`        | str  | Yes      | n/a     | Music assistant player entity                  |
-| `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item. |
+| Parameter       | Type | Required | Default | Description                                      |
+|-----------------|------|----------|---------|--------------------------------------------------|
+| `entity`        | str  | Yes      | n/a     | Music Assistant player entity                    |
+| `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item.   |
+| `username`      | str  | Yes      | n/a     | Music Assistant username to use for the request. |
 
 `mass_queue.move_queue_item_up`: Move an item in the queue up one position
 
-| Parameter       | Type | Required | Default | Description                                    |
-|-----------------|------|----------|---------|------------------------------------------------|
-| `entity`        | str  | Yes      | n/a     | Music assistant player entity                  |
-| `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item. |
+| Parameter       | Type | Required | Default | Description                                      |
+|-----------------|------|----------|---------|--------------------------------------------------|
+| `entity`        | str  | Yes      | n/a     | Music Assistant player entity                    |
+| `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item.   |
+| `username`      | str  | Yes      | n/a     | Music Assistant username to use for the request. |
 
 `mass_queue.move_queue_item_down`: Move an item in the queue down one position
 
-| Parameter       | Type | Required | Default | Description                                    |
-|-----------------|------|----------|---------|------------------------------------------------|
-| `entity`        | str  | Yes      | n/a     | Music assistant player entity                  |
-| `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item. |
+| Parameter       | Type | Required | Default | Description                                      |
+|-----------------|------|----------|---------|--------------------------------------------------|
+| `entity`        | str  | Yes      | n/a     | Music Assistant player entity                    |
+| `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item.   |
+| `username`      | str  | Yes      | n/a     | Music Assistant username to use for the request. |
 
 `mass_queue.move_queue_item_next`: Move an item to the next slot in the queue
 
-| Parameter       | Type | Required | Default | Description                                    |
-|-----------------|------|----------|---------|------------------------------------------------|
-| `entity`        | str  | Yes      | n/a     | Music assistant player entity                  |
-| `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item. |
+| Parameter       | Type | Required | Default | Description                                      |
+|-----------------|------|----------|---------|--------------------------------------------------|
+| `entity`        | str  | Yes      | n/a     | Music Assistant player entity                    |
+| `queue_item_id` | str  | Yes      | n/a     | The `queue_item_id` of the corresponding item.   |
+| `username`      | str  | Yes      | n/a     | Music Assistant username to use for the request. |
 
 `mass_queue.skip`: Skip forward/backwards a specified number of seconds
 
 | Parameter       | Type | Required | Default | Description                                               |
 |-----------------|------|----------|---------|-----------------------------------------------------------|
-| `entity`        | str  | Yes      | n/a     | Music assistant player entity                             |
+| `entity`        | str  | Yes      | n/a     | Music Assistant player entity                             |
 | `skip_seconds`  | int  | Yes      | n/a     | The number of seconds to skip. Negative to skip backwards |
+| `username`      | str  | Yes      | n/a     | Music Assistant username to use for the request.          |
 
 `mass_queue.set_autoplay`: Enable/Disable autoplay (formerly known as "Don't Stop the Music") for a queue.
 
 | Parameter       | Type  | Required | Default | Description                                               |
 |-----------------|-------|----------|---------|-----------------------------------------------------------|
-| `entity`        | str   | Yes      | n/a     | Music assistant player entity                             |
+| `entity`        | str   | Yes      | n/a     | Music Assistant player entity                             |
 | `enabled`       | bool  | Yes      | n/a     | Enable/Disable Autoplay                                   |
 
 `mass_queue.set_crossfade`: Enable/Disable crossfade for a queue.
 
 | Parameter       | Type  | Required | Default | Description                                               |
 |-----------------|-------|----------|---------|-----------------------------------------------------------|
-| `entity`        | str   | Yes      | n/a     | Music assistant player entity                             |
+| `entity`        | str   | Yes      | n/a     | Music Assistant player entity                             |
 | `enabled`       | bool  | Yes      | n/a     | Enable/Disable Crossfade                                  |
 
 
@@ -135,15 +141,16 @@ media_player.music_assistant_speaker:
 
 `mass_queue.clear_queue_from_here`: Clear the items in a queue after the currently playing item.
 
-| Parameter | Type | Required | Default | Description                   |
-|-----------|------|----------|---------|-------------------------------|
-| `entity`  | str  | Yes      | n/a     | Music assistant player entity |
+| Parameter  | Type | Required | Default | Description                                      |
+|------------|------|----------|---------|--------------------------------------------------|
+| `entity`   | str  | Yes      | n/a     | Music Assistant player entity                    |
+| `username` | str  | Yes      | n/a     | Music Assistant username to use for the request. |
 
 `mass_queue.unfavorite_current_item`: Unfavorite the currently playing item
 
 | Parameter | Type | Required | Default | Description                   |
 |-----------|------|----------|---------|-------------------------------|
-| `entity`  | str  | Yes      | n/a     | Music assistant player entity |
+| `entity`  | str  | Yes      | n/a     | Music Assistant player entity |
 
 </details>
 
@@ -154,13 +161,13 @@ media_player.music_assistant_speaker:
 
 | Parameter | Type | Required | Default | Description                   |
 |-----------|------|----------|---------|-------------------------------|
-| `entity`  | str  | Yes      | n/a     | Music assistant player entity |
+| `entity`  | str  | Yes      | n/a     | Music Assistant player entity |
 
 `mass_queue.get_group_volume`: Returns the volume for a player group.
 
 | Parameter | Type | Required | Default | Description                   |
 |-----------|------|----------|---------|-------------------------------|
-| `entity`  | str  | Yes      | n/a     | Music assistant player entity |
+| `entity`  | str  | Yes      | n/a     | Music Assistant player entity |
 
 </details>
 
@@ -171,17 +178,19 @@ media_player.music_assistant_speaker:
 
 | Parameter    | Type        | Required | Default | Description                                        |
 |--------------|-------------|----------|---------|----------------------------------------------------|
-| `entity`     | str         | Yes      | n/a     | Music assistant player entity                      |
+| `entity`     | str         | Yes      | n/a     | Music Assistant player entity                      |
 | `providers`  | list of str | No       | n/a     | Limit recommendations to the specified provider(s) |
+| `username`   | str         | Yes      | n/a     | Music Assistant username to use for the request.   |
 
 ---
 ### Albums
 `mass_queue.get_album`: Returns information about an album from the MA server.
 
-| Parameter         | Type | Required | Default | Description                                 |
-|-------------------|------|----------|---------|---------------------------------------------|
-| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration |
-| `uri`             | str  | Yes      | n/a     | The URI for the playlist                    |
+| Parameter         | Type | Required | Default | Description                                      |
+|-------------------|------|----------|---------|--------------------------------------------------|
+| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration      |
+| `uri`             | str  | Yes      | n/a     | The URI for the playlist                         |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request. |
 
 `mass_queue.get_album_tracks`: Returns some or all tracks for the album given by the URI.
 
@@ -189,15 +198,17 @@ media_player.music_assistant_speaker:
 |-------------------|------|----------|---------|----------------------------------------------------------|
 | `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration              |
 | `uri`             | str  | Yes      | n/a     | The URI for the album                                    |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.         |
 
 ---
 ### Artists
 `mass_queue.get_artist`: Returns information about an artist from the MA server.
 
-| Parameter         | Type | Required | Default | Description                                 |
-|-------------------|------|----------|---------|---------------------------------------------|
-| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration |
-| `uri`             | str  | Yes      | n/a     | The URI for the playlist                    |
+| Parameter         | Type | Required | Default | Description                                      |
+|-------------------|------|----------|---------|--------------------------------------------------|
+| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration      |
+| `uri`             | str  | Yes      | n/a     | The URI for the playlist                         |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request. |
 
 `mass_queue.get_artist_tracks`: Returns tracks for the artist given by the URI.
 
@@ -208,6 +219,7 @@ Consider using `mass_queue.get_artist_top_tracks` instead.
 |-------------------|------|----------|---------|----------------------------------------------------------|
 | `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration              |
 | `uri`             | str  | Yes      | n/a     | The URI for the artist                                   |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.         |
 
 `mass_queue.get_artist_albums`: Returns the albums for the artist given by the URI.
 
@@ -215,6 +227,7 @@ Consider using `mass_queue.get_artist_top_tracks` instead.
 |-------------------|------|----------|---------|----------------------------------------------------------|
 | `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration              |
 | `uri`             | str  | Yes      | n/a     | The URI for the artist                                   |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.         |
 
 `mass_queue.get_artist_top_tracks`: Returns the top tracks for the artist given by the URI.
 
@@ -241,10 +254,11 @@ Consider using `mass_queue.get_artist_top_tracks` instead.
 ### Playlists
 `mass_queue.get_playlist`: Returns information about a playlist from the MA server.
 
-| Parameter         | Type | Required | Default | Description                                 |
-|-------------------|------|----------|---------|---------------------------------------------|
-| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration |
-| `uri`             | str  | Yes      | n/a     | The URI for the playlist                    |
+| Parameter         | Type | Required | Default | Description                                      |
+|-------------------|------|----------|---------|--------------------------------------------------|
+| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration      |
+| `uri`             | str  | Yes      | n/a     | The URI for the playlist                         |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request. |
 
 `mass_queue.get_playlist_tracks`: Returns some or all tracks for the playlist given by the URI.
 
@@ -252,6 +266,7 @@ Consider using `mass_queue.get_artist_top_tracks` instead.
 |-------------------|------|----------|---------|----------------------------------------------------------|
 | `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration              |
 | `uri`             | str  | Yes      | n/a     | The URI for the playlist                                 |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.         |
 
 `mass_queue.remove_playlist_tracks`: Removes one or more tracks from a playlist based on their position. **IMPORTANT: SEE WARNING BELOW**
 
@@ -260,6 +275,7 @@ Consider using `mass_queue.get_artist_top_tracks` instead.
 | `config_entry_id`     | str         | Yes      | n/a     | The ID of the used `mass_queue` integration       |
 | `playlist_id`         | str         | Yes      | n/a     | The ID of the playlist                            |
 | `positions_to_remove` | list of str | Yes      | n/a     | Position(s) of items to remove from the playlist. |
+| `username`            | str         | Yes      | n/a     | Music Assistant username to use for the request.  |
 
 `mass_queue.get_dynamic_playlist`: Returns information about a dynamic playlist generated from a media item from the MA server.
 
@@ -267,6 +283,7 @@ Consider using `mass_queue.get_artist_top_tracks` instead.
 |-------------------|------|----------|---------|------------------------------------------------------|
 | `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration          |
 | `uri`             | str  | Yes      | n/a     | The URI for media item used for the dynamic playlist |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.     |
 
 `mass_queue.get_dynamic_playlist_tracks`: Returns some or all tracks for the dynamic playlist for the media item given by the URI.
 
@@ -274,6 +291,7 @@ Consider using `mass_queue.get_artist_top_tracks` instead.
 |-------------------|------|----------|---------|------------------------------------------------------|
 | `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration          |
 | `uri`             | str  | Yes      | n/a     | The URI for media item used for the dynamic playlist |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.     |
 
 ### ⚠️WARNING: mass_queue.remove_playlist_tracks is bad for your health.⚠️
 
@@ -288,10 +306,11 @@ You must be **VERY** careful if you are using this action. You should **NOT** re
 ### Podcasts
 `mass_queue.get_podcast`: Returns information about a podcast from the MA server.
 
-| Parameter         | Type | Required | Default | Description                                 |
-|-------------------|------|----------|---------|---------------------------------------------|
-| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration |
-| `uri`             | str  | Yes      | n/a     | The URI for the playlist                    |
+| Parameter         | Type | Required | Default | Description                                      |
+|-------------------|------|----------|---------|--------------------------------------------------|
+| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration      |
+| `uri`             | str  | Yes      | n/a     | The URI for the playlist                         |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request. |
 
 `mass_queue.get_podcast_episodes`: Returns some or all episodes for the podcast given by the URI.
 
@@ -299,6 +318,7 @@ You must be **VERY** careful if you are using this action. You should **NOT** re
 |-------------------|------|----------|---------|----------------------------------------------------------|
 | `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration              |
 | `uri`             | str  | Yes      | n/a     | The URI for the podcast                                  |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.         |
 
 </details>
 
@@ -320,7 +340,7 @@ The WebSocket commands below can be used by custom cards/integrations along with
 | Parameter         | Type | Required |  Description                   |
 |-------------------|------|----------|--------------------------------|
 | `type`            | str  | Yes      |  Must be `mass_queue/get_info` |
-| `entity_id`       | str  | Yes      |  Music assistant player entity |
+| `entity_id`       | str  | Yes      |  Music Assistant player entity |
 
 `mass_queue/download_and_encode_image`: Returns a single image for a media item as a Base64 encoded string. Useful when avoiding mixed-content or when accessing local media outside of your network
 
@@ -334,7 +354,7 @@ The WebSocket commands below can be used by custom cards/integrations along with
 | Parameter         | Type | Required |  Description                          |
 |-------------------|------|----------|---------------------------------------|
 | `type`            | str  | Yes      |  Must be `mass_queue/get_user_info`   |
-| `entity_id`       | str  | Yes      |  Music assistant player entity        |
+| `entity_id`       | str  | Yes      |  Music Assistant player entity        |
 | `username`        | str  | Yes      |  Username of user to return info for. |
 
 `mass_queue/get_queue_info`: Returns basic information for a player's queue.
@@ -342,7 +362,7 @@ The WebSocket commands below can be used by custom cards/integrations along with
 | Parameter         | Type | Required |  Description                          |
 |-------------------|------|----------|---------------------------------------|
 | `type`            | str  | Yes      |  Must be `mass_queue/get_queue_info`  |
-| `entity_id`       | str  | Yes      |  Music assistant player entity        |
+| `entity_id`       | str  | Yes      |  Music Assistant player entity        |
 
 `mass_queue/get_image`: Returns image URL
 
