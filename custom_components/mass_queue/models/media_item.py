@@ -1,6 +1,6 @@
 """Models for media items."""
 
-from homeassistant.components.media_player import MediaType  # noqa: TC002
+from music_assistant_models.enums import MediaType  # noqa: TC002
 from pydantic import BaseModel
 
 
