@@ -1,5 +1,7 @@
 """Mass Queue Constants."""
 
+from enum import StrEnum
+
 AUTH_SCHEMA_VERSION = 28
 HASSIO_DISCOVERY_SCHEMA_VERSION = 28
 
@@ -117,3 +119,16 @@ DEFAULT_QUEUE_ITEMS_OFFSET = -5
 MUSIC_ASSISTANT_SOURCE = "Music Assistant Queue"
 
 DOWNLOAD_IMAGE_TIMEOUT = 15
+
+
+class ControlEntityTranslationKeys(StrEnum):
+    """Control entity translation keys."""
+
+    FAVORITE = "favorite_now_playing"
+    CROSSFADE = "queue_crossfade"
+    AUTOPLAY = "queue_autoplay"
+    BASS = "bass"
+    TREBLE = "treble"
+    LOUDNESS = "loudness"
+    NIGHT_MODE = "night_mode"
+    SPEECH_ENHANCEMENT = "speech_enhancement"

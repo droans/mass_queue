@@ -1,5 +1,9 @@
 # Schemas
 
+## IMPORTANT NOTE
+
+Schemas below are out of date. Please reference the source code itself along with the models inside `custom_components/mass_queue/models` and in the Music Assistant Models repository.
+
 ## Service Schemas
 
 ### GetQueueItemsResponseSchema
