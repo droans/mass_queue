@@ -536,7 +536,11 @@ async def remove_playlist_tracks(call: ServiceCall) -> None:
         msg = f"Expected `str` for positions_to_remove, received {type(positions_to_remove)}"
         raise ServiceValidationError(msg)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    await actions.remove_playlist_tracks(playlist_id=playlist_id, positions_to_remove=positions_to_remove, username=username)
+    await actions.remove_playlist_tracks(
+        playlist_id=playlist_id,
+        positions_to_remove=positions_to_remove,
+        username=username,
+    )
 
 
 async def get_artist_top_tracks(call) -> dict:
