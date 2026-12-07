@@ -342,13 +342,6 @@ The WebSocket commands below can be used by custom cards/integrations along with
 | `type`            | str  | Yes      |  Must be `mass_queue/get_info` |
 | `entity_id`       | str  | Yes      |  Music Assistant player entity |
 
-`mass_queue/download_and_encode_image`: Returns a single image for a media item as a Base64 encoded string. Useful when avoiding mixed-content or when accessing local media outside of your network
-
-| Parameter         | Type | Required |  Description                                    |
-|-------------------|------|----------|-------------------------------------------------|
-| `type`            | str  | Yes      |  Must be `mass_queue/download_and_encode_image` |
-| `url`             | str  | Yes      |  URL of media to download.                      |
-
 `mass_queue/get_user_info`: Returns basic information for a given user.
 
 | Parameter         | Type | Required |  Description                          |
