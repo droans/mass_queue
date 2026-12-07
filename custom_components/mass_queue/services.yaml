@@ -67,6 +67,12 @@ remove_queue_item:
         entity:
           domain: media_player
           integration: music_assistant
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 move_queue_item_up:
   fields:
@@ -83,6 +89,12 @@ move_queue_item_up:
         entity:
           domain: media_player
           integration: music_assistant
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 move_queue_item_down:
   fields:
@@ -99,6 +111,12 @@ move_queue_item_down:
         entity:
           domain: media_player
           integration: music_assistant
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 move_queue_item_next:
   fields:
@@ -115,6 +133,12 @@ move_queue_item_next:
         entity:
           domain: media_player
           integration: music_assistant
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 skip:
   fields:
@@ -137,6 +161,12 @@ skip:
           step: 1
           unit_of_measurement: "s"
           mode: box
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 play_queue_item:
   fields:
@@ -153,6 +183,12 @@ play_queue_item:
         entity:
           domain: media_player
           integration: music_assistant
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 send_command:
   fields:
@@ -204,6 +240,12 @@ get_recommendations:
       selector:
         text:
           multiple: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 get_group_volume:
   fields:
@@ -248,7 +290,12 @@ clear_queue_from_here:
         entity:
           domain: media_player
           integration: music_assistant
-
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 get_playlist_tracks:
   fields:
     config_entry_id:
@@ -264,6 +311,12 @@ get_playlist_tracks:
         text:
       example: "library://playlist/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 get_album_tracks:
   fields:
@@ -280,6 +333,12 @@ get_album_tracks:
         text:
       example: "library://album/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 get_artist_tracks:
   fields:
@@ -296,6 +355,12 @@ get_artist_tracks:
         text:
       example: "library://artist/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 get_artist_top_tracks:
   fields:
@@ -344,6 +409,12 @@ get_artist_albums:
         text:
       example: "library://artist/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 get_podcast_episodes:
   fields:
@@ -360,6 +431,12 @@ get_podcast_episodes:
         text:
       example: "library://podcast/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 get_album:
   fields:
@@ -376,6 +453,12 @@ get_album:
         text:
       example: "library://album/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 get_artist:
   fields:
@@ -392,6 +475,12 @@ get_artist:
         text:
       example: "library://artist/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 get_playlist:
   fields:
@@ -408,6 +497,12 @@ get_playlist:
         text:
       example: "library://playlist/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 get_podcast:
   fields:
@@ -424,6 +519,12 @@ get_podcast:
         text:
       example: "library://podcast/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 get_similar_tracks:
   fields:
@@ -474,6 +575,12 @@ remove_playlist_tracks:
       selector:
         text:
           multiple: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 get_dynamic_playlist:
   fields:
@@ -490,6 +597,12 @@ get_dynamic_playlist:
         text:
       example: "library://artist/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 get_dynamic_playlist_tracks:
   fields:
@@ -506,6 +619,12 @@ get_dynamic_playlist_tracks:
         text:
       example: "library://artist/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 
 # set_autoplay:
 #   fields:

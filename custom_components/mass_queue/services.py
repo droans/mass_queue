@@ -16,6 +16,7 @@ from .const import (
     ATTR_POSITIONS_TO_REMOVE,
     ATTR_PROVIDERS,
     ATTR_SKIP_SECONDS,
+    ATTR_USERNAME,
     ATTR_VOLUME_LEVEL,
     DEFAULT_QUEUE_ITEMS_LIMIT,
     DEFAULT_QUEUE_ITEMS_OFFSET,
@@ -323,52 +324,58 @@ async def get_queue_items(call: ServiceCall) -> dict:
 async def remove_queue_item(call: ServiceCall) -> None:
     """Remove a single queue item."""
     entity_id = ensure_entity_id(call)
+    username = call.data.get(ATTR_USERNAME)
     queue_item_id = ensure_queue_item_id(call)
     actions = get_actions_controller(entity_id=entity_id)
-    await actions.remove_queue_item(entity_id=entity_id, queue_item_id=queue_item_id)
+    await actions.remove_queue_item(entity_id=entity_id, queue_item_id=queue_item_id, username=username)
 
 
 async def move_queue_item_up(call: ServiceCall) -> None:
     """Move a single queue item up one spot in the queue."""
     entity_id = ensure_entity_id(call)
+    username = call.data.get(ATTR_USERNAME)
     queue_item_id = ensure_queue_item_id(call)
     actions = get_actions_controller(entity_id=entity_id)
-    await actions.move_queue_item_up(entity_id=entity_id, queue_item_id=queue_item_id)
+    await actions.move_queue_item_up(entity_id=entity_id, queue_item_id=queue_item_id, username=username)
 
 
 async def move_queue_item_down(call: ServiceCall) -> None:
     """Move a single queue item up one spot in the queue."""
     entity_id = ensure_entity_id(call)
+    username = call.data.get(ATTR_USERNAME)
     actions = get_actions_controller(entity_id=entity_id)
     queue_item_id = ensure_queue_item_id(call)
-    await actions.move_queue_item_down(entity_id=entity_id, queue_item_id=queue_item_id)
+    await actions.move_queue_item_down(entity_id=entity_id, queue_item_id=queue_item_id, username=username)
 
 
 async def move_queue_item_next(call: ServiceCall) -> None:
     """Move a single queue item up one spot in the queue."""
     entity_id = ensure_entity_id(call)
+    username = call.data.get(ATTR_USERNAME)
     queue_item_id = ensure_queue_item_id(call)
     actions = get_actions_controller(entity_id=entity_id)
-    await actions.move_queue_item_next(entity_id=entity_id, queue_item_id=queue_item_id)
+    await actions.move_queue_item_next(entity_id=entity_id, queue_item_id=queue_item_id, username=username)
 
 
 async def skip(call: ServiceCall) -> None:
     """Skip forwards/backwards by X seconds."""
     entity_id = ensure_entity_id(call)
+    username = call.data.get(ATTR_USERNAME)
     skip_seconds = call.data.get(ATTR_SKIP_SECONDS)
     actions = get_actions_controller(entity_id=entity_id)
     if not skip_seconds or not isinstance(skip_seconds, int):
         msg = f"Expected `int` for skip_seconds, received {type(skip_seconds)}"
         raise ServiceValidationError(msg)
-    await actions.skip(entity_id=entity_id, seconds=skip_seconds)
+    await actions.skip(entity_id=entity_id, seconds=skip_seconds, username=username)
 
 
 async def play_queue_item(call: ServiceCall) -> None:
     """Play the specified queue item."""
     entity_id = ensure_entity_id(call)
+    username = call.data.get(ATTR_USERNAME)
     queue_item_id = ensure_queue_item_id(call)
     actions = get_actions_controller(entity_id=entity_id)
-    await actions.play_queue_item(entity_id=entity_id, queue_item_id=queue_item_id)
+    await actions.play_queue_item(entity_id=entity_id, queue_item_id=queue_item_id, username=username)
 
 
 async def unfavorite_current_item(call: ServiceCall) -> None:
@@ -381,9 +388,10 @@ async def unfavorite_current_item(call: ServiceCall) -> None:
 async def get_recommendations(call: ServiceCall) -> dict:
     """Get recommendations from various providers."""
     entity_id = ensure_entity_id(call)
+    username = call.data.get(ATTR_USERNAME)
     providers = call.data.get(ATTR_PROVIDERS)
     actions = get_actions_controller(entity_id=entity_id)
-    recommendations = await actions.get_recommendations(providers=providers)
+    recommendations = await actions.get_recommendations(providers=providers, username=username)
     dumped = [rec.model_dump() for rec in recommendations]
     return {"response": dumped}
 
@@ -410,9 +418,10 @@ async def set_group_volume(call: ServiceCall) -> None:
 async def get_playlist_tracks(call: ServiceCall) -> dict:
     """Retrieve the tracks from a playlist."""
     config_entry_id = ensure_config_entry_id(call)
+    username = call.data.get(ATTR_USERNAME)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_playlist_tracks(playlist_uri=uri)
+    result = await actions.get_playlist_tracks(playlist_uri=uri, username=username)
     dumped = [track.model_dump() for track in result]
     return {"tracks": dumped}
 
@@ -420,9 +429,10 @@ async def get_playlist_tracks(call: ServiceCall) -> dict:
 async def get_album_tracks(call: ServiceCall) -> dict:
     """Retrieve the tracks on an album."""
     config_entry_id = ensure_config_entry_id(call)
+    username = call.data.get(ATTR_USERNAME)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_album_tracks(album_uri=uri)
+    result = await actions.get_album_tracks(album_uri=uri, username=username)
     dumped = [track.model_dump() for track in result]
     return {"tracks": dumped}
 
@@ -430,9 +440,10 @@ async def get_album_tracks(call: ServiceCall) -> dict:
 async def get_artist_tracks(call: ServiceCall) -> dict:
     """Retrieve the tracks for an artist."""
     config_entry_id = ensure_config_entry_id(call)
+    username = call.data.get(ATTR_USERNAME)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_artist_tracks(artist_uri=uri)
+    result = await actions.get_artist_tracks(artist_uri=uri, username=username)
     dumped = [track.model_dump() for track in result]
     return {"tracks": dumped}
 
@@ -440,9 +451,10 @@ async def get_artist_tracks(call: ServiceCall) -> dict:
 async def get_podcast_episodes(call: ServiceCall) -> dict:
     """Retrieve episodes for a podcast."""
     config_entry_id = ensure_config_entry_id(call)
+    username = call.data.get(ATTR_USERNAME)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_podcast_episodes(podcast_uri=uri)
+    result = await actions.get_podcast_episodes(podcast_uri=uri, username=username)
     dumped = [track.model_dump() for track in result]
     return {"episodes": dumped}
 
@@ -450,36 +462,40 @@ async def get_podcast_episodes(call: ServiceCall) -> dict:
 async def get_album_details(call: ServiceCall) -> dict:
     """Retrieve details for an album."""
     config_entry_id = ensure_config_entry_id(call)
+    username = call.data.get(ATTR_USERNAME)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_album(album_uri=uri)
+    result = await actions.get_album(album_uri=uri, username=username)
     return result.to_dict()
 
 
 async def get_artist_details(call: ServiceCall) -> dict:
     """Retrieve details for an artist."""
     config_entry_id = ensure_config_entry_id(call)
+    username = call.data.get(ATTR_USERNAME)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_artist(artist_uri=uri)
+    result = await actions.get_artist(artist_uri=uri, username=username)
     return result.to_dict()
 
 
 async def get_playlist_details(call: ServiceCall) -> dict:
     """Retrieve details for a playlist."""
     config_entry_id = ensure_config_entry_id(call)
+    username = call.data.get(ATTR_USERNAME)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_playlist(playlist_uri=uri)
+    result = await actions.get_playlist(playlist_uri=uri, username=username)
     return result.to_dict()
 
 
 async def get_podcast_details(call: ServiceCall) -> dict:
     """Retrieve details for a podcast."""
     config_entry_id = ensure_config_entry_id(call)
+    username = call.data.get(ATTR_USERNAME)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_podcast(podcast_uri=uri)
+    result = await actions.get_podcast(podcast_uri=uri, username=username)
     return result.to_dict()
 
 
@@ -510,6 +526,7 @@ async def get_similar_tracks(call: ServiceCall) -> dict:
 async def remove_playlist_tracks(call: ServiceCall) -> None:
     """Remove tracks from a playlist."""
     config_entry_id = ensure_config_entry_id(call)
+    username = call.data.get(ATTR_USERNAME)
     playlist_id = call.data.get(ATTR_PLAYLIST_ID)
     if not isinstance(playlist_id, str):
         msg = f"Expected `str` for playlist_id, received {type(playlist_id)}"
@@ -519,7 +536,7 @@ async def remove_playlist_tracks(call: ServiceCall) -> None:
         msg = f"Expected `str` for positions_to_remove, received {type(positions_to_remove)}"
         raise ServiceValidationError(msg)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    await actions.remove_playlist_tracks(playlist_id=playlist_id, positions_to_remove=positions_to_remove)
+    await actions.remove_playlist_tracks(playlist_id=playlist_id, positions_to_remove=positions_to_remove, username=username)
 
 
 async def get_artist_top_tracks(call) -> dict:
@@ -545,9 +562,10 @@ async def get_artist_top_albums(call) -> dict:
 async def get_artist_albums(call) -> dict:
     """Retrieve the albums for an artist."""
     config_entry_id = ensure_config_entry_id(call)
+    username = call.data.get(ATTR_USERNAME)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_artist_albums(artist_uri=uri)
+    result = await actions.get_artist_albums(artist_uri=uri, username=username)
     dumped = [album.to_dict() for album in result]
     return {"albums": dumped}
 
@@ -555,18 +573,20 @@ async def get_artist_albums(call) -> dict:
 async def get_dynamic_playlist(call) -> dict:
     """Retrieve a dynamic playlist based on the passed URI."""
     config_entry_id = ensure_config_entry_id(call)
+    username = call.data.get(ATTR_USERNAME)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_dynamic_playlist(uri=uri)
+    result = await actions.get_dynamic_playlist(uri=uri, username=username)
     return result.to_dict()
 
 
 async def get_dynamic_playlist_tracks(call) -> dict:
     """Retrieve the albums for an artist."""
     config_entry_id = ensure_config_entry_id(call)
+    username = call.data.get(ATTR_USERNAME)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_dynamic_playlist_tracks(uri=uri)
+    result = await actions.get_dynamic_playlist_tracks(uri=uri, username=username)
     dumped = [track.model_dump() for track in result]
     return {"tracks": dumped}
 
@@ -574,5 +594,6 @@ async def get_dynamic_playlist_tracks(call) -> dict:
 async def clear_queue_from_here(call: ServiceCall) -> None:
     """Clear all upcoming items in a queue."""
     entity_id = ensure_entity_id(call)
+    username = call.data.get(ATTR_USERNAME)
     actions = get_actions_controller(entity_id=entity_id)
-    await actions.clear_queue_from_here(entity_id=entity_id)
+    await actions.clear_queue_from_here(entity_id=entity_id, username=username)

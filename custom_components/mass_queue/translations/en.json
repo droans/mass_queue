@@ -84,6 +84,10 @@
         "entity": {
           "name": "Entity",
           "description": "Music Assistant Media Player Entity."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -98,6 +102,10 @@
         "entity": {
           "name": "Entity",
           "description": "Music Assistant Media Player Entity."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -112,6 +120,10 @@
         "entity": {
           "name": "Entity",
           "description": "Music Assistant Media Player Entity."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -126,6 +138,10 @@
         "entity": {
           "name": "Entity",
           "description": "Music Assistant Media Player Entity."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -140,6 +156,10 @@
         "entity": {
           "name": "Entity",
           "description": "Music Assistant Media Player Entity."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -182,6 +202,10 @@
         "providers": {
           "name": "Providers",
           "description": "Limit recommendations to the specified providers."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -216,6 +240,10 @@
         "entity": {
           "name": "Entity",
           "description": "Music Assistant Media Player Entity."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -230,6 +258,10 @@
         "uri": {
           "name": "Playlist URI",
           "description": "URI for the playlist."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -244,6 +276,10 @@
         "uri": {
           "name": "Album URI",
           "description": "URI for the album."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -258,6 +294,10 @@
         "uri": {
           "name": "Artist URI",
           "description": "URI for the artist."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -272,6 +312,10 @@
         "uri": {
           "name": "Artist URI",
           "description": "URI for the artist."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -314,6 +358,10 @@
         "uri": {
           "name": "Podcast URI",
           "description": "URI for the podcast."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -328,6 +376,10 @@
         "uri": {
           "name": "Playlist URI",
           "description": "URI for the playlist."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -342,6 +394,10 @@
         "uri": {
           "name": "Album URI",
           "description": "URI for the album."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -356,6 +412,10 @@
         "uri": {
           "name": "Artist URI",
           "description": "URI for the artist."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -384,6 +444,10 @@
         "uri": {
           "name": "Podcast URI",
           "description": "URI for the podcast."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -412,6 +476,10 @@
         "uri": {
           "name": "URI",
           "description": "URI for the media item to generate a dynamic playlist for."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -426,6 +494,10 @@
         "uri": {
           "name": "URI",
           "description": "URI for the media item to generate a dynamic playlist for."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -472,6 +544,10 @@
         "positions_to_remove": {
           "name": "Positions to remove",
           "description": "Position(s) of items to remove from the playlist."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     },
@@ -486,6 +562,10 @@
         "skip_seconds": {
           "name": "Skip Seconds",
           "description": "Seconds to skip. Use negative values to go backwards."
+        },
+        "username": {
+          "name": "Username",
+          "description": "Music Assistant username used for this request."
         }
       }
     }
