@@ -10,22 +10,15 @@ from music_assistant_models.media_items import (
     Album,
     Artist,
     ItemMapping,
-    MediaItemImage,
+    MediaItemType,
     Playlist,
     Podcast,
     Track,
 )
 
 from .const import (
-    ATTR_IMAGES,
-    ATTR_ITEM_ID,
     ATTR_MEDIA_CONTENT_ID,
-    ATTR_MEDIA_TYPE,
-    ATTR_METADATA,
-    ATTR_NAME,
     ATTR_QUEUE_ID,
-    ATTR_SORT_NAME,
-    ATTR_URI,
     CONF_DOWNLOAD_LOCAL,
     DEFAULT_QUEUE_ITEMS_LIMIT,
     DEFAULT_QUEUE_ITEMS_OFFSET,
@@ -250,23 +243,22 @@ class MassQueueActions:
         """Retrieve the recommendation items."""
         msg = f"Getting recommendation items for provider {provider}, item ID {item_id}"
         logger.debug(msg)
-        rec_items = await self._client.send_command(
-            "music/recommendations/items",
-            provider=provider,
-            item_id=item_id,
+        rec_items = cast(
+            "list[MediaItemType]",
+            await self._client.music.recommendation_items(provider=provider, item_id=item_id),
         )
-        rec_items = cast("list[dict[str, Any]]", rec_items)
         result = []
         for item in rec_items:
-            rec_item_id = item.get(ATTR_ITEM_ID, "")
-            name = item.get(ATTR_NAME, "")
-            uri = item.get(ATTR_URI, "")
-            sort_name = item.get(ATTR_SORT_NAME, "")
-            media_type = item.get(ATTR_MEDIA_TYPE, "")
-            metadata = item.get(ATTR_METADATA, {})
-            image_dicts = metadata.get(ATTR_IMAGES, [])
-            images = [MediaItemImage.from_dict(image) for image in image_dicts]
-            acceptable_images = [image for image in images if image.type == ImageType.THUMB]
+            rec_item_id = item.item_id
+            name = item.name
+            uri = item.uri
+            if not uri:
+                continue
+            sort_name = item.sort_name
+            media_type = item.media_type
+            metadata = item.metadata
+            images = metadata.images
+            acceptable_images = [image for image in images or [] if image.type == ImageType.THUMB]
             image_url = (
                 await get_image(
                     mass_client=self._client,
@@ -305,7 +297,7 @@ class MassQueueActions:
         msg = f"Setting group volume for {entity_id} to {volume_level}"
         logger.debug(msg)
         player_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
-        await self._client.players.set_player_group_volume(player_id=player_id, volume_level=volume_level)
+        await self._client.players.group_volume(player_id=player_id, volume_level=volume_level)
 
     async def get_playlist_tracks(self, *, playlist_uri: str) -> list[PlaylistItem]:
         """Get the tracks in a playlist."""
