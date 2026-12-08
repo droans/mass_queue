@@ -4,12 +4,12 @@ import logging
 from typing import TYPE_CHECKING, cast
 
 from aiocache.decorators import cached
-from aiohttp import web
+from aiohttp import ClientTimeout, web
 from homeassistant.components.http import KEY_AUTHENTICATED, HomeAssistantView
 from homeassistant.helpers import aiohttp_client
 
 from .conf_entries import get_mass_queue_config_entry
-from .const import ATTR_TOKEN
+from .const import ATTR_TOKEN, DOWNLOAD_IMAGE_TIMEOUT
 
 if TYPE_CHECKING:
     from aiohttp import ClientResponse
@@ -68,5 +68,6 @@ class MediaImageView(HomeAssistantView):
 @cached(ttl=14400)  # 4 hours
 async def download_image(hass: HomeAssistant, url: str) -> ClientResponse:
     """Download a single image."""
+    timeout = ClientTimeout(total=DOWNLOAD_IMAGE_TIMEOUT)
     session = aiohttp_client.async_get_clientsession(hass)
-    return await session.get(url)
+    return await session.get(url, timeout=timeout)
