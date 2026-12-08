@@ -1,112 +1,189 @@
-# Schemas
+# Music Assistant Queue Actions Schemas
 
-## IMPORTANT NOTE
+## Service Response Schemas
 
-Schemas below are out of date. Please reference the source code itself along with the models inside `custom_components/mass_queue/models` and in the Music Assistant Models repository.
-
-## Service Schemas
-
-### GetQueueItemsResponseSchema
+<details id="mass_queue-get_queue_items">
+<summary>`mass_queue.get_queue_items`</summary>
 
 ```yaml
-[player_name: str]: QueueItemSchema[]
+[entity_id: str]: list[QueueItemRecord]
 ```
+</details>
 
-### GetGroupVolumeResponseSchema
+<details id="mass_queue-get_recommendations">
+<summary>`mass_queue.get_recommendations`</summary>
+
+```yaml
+response: list[RecommendationList]
+```
+</details>
+
+<details id="mass_queue-get_group_volume">
+<summary>`mass_queue.get_group_volume`</summary>
 
 ```yaml
 volume_level: int
 ```
+</details>
 
-
-### SendCommandResponseSchema
-
-```yaml
-response: any
-```
-
-### GetRecommendationsResponseSchema
+<details id="mass_queue-get_playlist_tracks">
+<summary>`mass_queue.get_playlist_tracks`</summary>
 
 ```yaml
-response: RecommendationFolder[]
+tracks: list[PlaylistItem]
 ```
+</details>
 
-### GetAlbumResponseSchema
-
-*See [music_assistant_models.media_items.Album](https://github.com/music-assistant/models/blob/0f2ad708ab26d2cc2ae008872afc00cd4a795380/music_assistant_models/media_items/media_item.py#L208)*
-
-
-### GetArtistResponseSchema
-
-*See [music_assistant_models.media_items.Artist](https://github.com/music-assistant/models/blob/0f2ad708ab26d2cc2ae008872afc00cd4a795380/music_assistant_models/media_items/media_item.py#L198)*
-
-### GetPlaylistResponseSchema
-
-*See [music_assistant_models.media_items.Playlist](https://github.com/music-assistant/models/blob/0f2ad708ab26d2cc2ae008872afc00cd4a795380/music_assistant_models/media_items/media_item.py#L254)*
-
-### GetPodcastResponseSchema
-
-*See [music_assistant_models.media_items.Podcast](https://github.com/music-assistant/models/blob/0f2ad708ab26d2cc2ae008872afc00cd4a795380/music_assistant_models/media_items/media_item.py#L323)*
-
-### GetAlbumTracksResponseSchema
+<details id="mass_queue-get_album_tracks">
+<summary>`mass_queue.get_album_tracks`</summary>
 
 ```yaml
-tracks: TrackSchema[]
+tracks: list[TrackItem]
 ```
+</details>
 
-### GetArtistTracksResponseSchema
+<details id="mass_queue-get_artist_tracks">
+<summary>`mass_queue.get_artist_tracks`</summary>
 
 ```yaml
-tracks: TrackSchema[]
+tracks: list[TrackItem]
 ```
+</details>
 
-### GetPlaylistTracksResponseSchema
+<details id="mass_queue-get_artist_top_tracks">
+<summary>`mass_queue.get_artist_top_tracks`</summary>
 
 ```yaml
-tracks: PlaylistTrackSchema[]
+tracks: list[TrackItem]
 ```
+</details>
 
-### GetPodcastEpisodesResponseSchema
+<details id="mass_queue-get_artist_top_albums">
+<summary>`mass_queue.get_artist_top_albums`</summary>
 
 ```yaml
-episodes: PodcastEpisodeSchema[]
+albums: list[Album]
 ```
+</details>
 
-## WebSocket Schemas
-
-### GetInfoResponseSchema
+<details id="mass_queue-get_artist_albums">
+<summary>`mass_queue.get_artist_albums`</summary>
 
 ```yaml
-available: bool
-can_group_with: str[]       # List of player IDs that can be natively synced using `media_player.join`
-connection:
-  configuration_url: str    # URL to configure the player from Music Assistant
-  url: str                  # IP Address for player
-entries:                    # Config Entry IDs for the player's HA integrations
-  music_assistant: str
-  mass_queue: str
-features: str[]             # List of features which the player supports
-manufacturer: str
-model: str
-name: str
-player_id: str              # ID of player in Music Assistant
-provider: str
-queue_id: str               # ID for queue currently playing on player
-server:
-  connection:
-    url: str                # URL to access Music Assistant integration
-    websocket: str          # WebSocket address to interact with player
-synced_to: str| None        # Player(s) which are currently synced/grouped/joined with the player
-type: str
+albums: list[Album]
 ```
+</details>
 
-### GetUser
-*See [music_assistant_models.auth.User](https://github.com/music-assistant/models/blob/0f2ad708ab26d2cc2ae008872afc00cd4a795380/music_assistant_models/auth.py#L29)*
+<details id="mass_queue-get_podcast_episodes">
+<summary>`mass_queue.get_podcast_episodes`</summary>
+
+```yaml
+episodes: list[PodcastEpisodeItem]
+```
+</details>
+
+<details id="mass_queue-get_album">
+<summary>`mass_queue.get_album`</summary>
+
+```yaml
+Album
+```
+</details>
+
+<details id="mass_queue-get_artist">
+<summary>`mass_queue.get_artist`</summary>
+
+```yaml
+Artist
+```
+</details>
+
+<details id="mass_queue-get_playlist">
+<summary>`mass_queue.get_playlist`</summary>
+
+```yaml
+Playlist
+```
+</details>
+
+<details id="mass_queue-get_podcast">
+<summary>`mass_queue.get_podcast`</summary>
+
+```yaml
+Podcast
+```
+</details>
+
+<details id="mass_queue-get_similar_tracks">
+<summary>`mass_queue.get_similar_tracks`</summary>
+
+```yaml
+tracks: list[TrackItem]
+```
+</details>
+
+<details id="mass_queue-get_similar_artists">
+<summary>`mass_queue.get_similar_artists`</summary>
+
+```yaml
+artists: list[Artist]
+```
+</details>
+
+<details id="mass_queue-get_dynamic_playlist">
+<summary>`mass_queue.get_dynamic_playlist`</summary>
+
+```yaml
+Playlist
+```
+</details>
+
+<details id="mass_queue-get_dynamic_playlist_tracks">
+<summary>`mass_queue.get_dynamic_playlist_tracks`</summary>
+
+```yaml
+tracks: list[TrackItem]
+```
+</details>
 
 
-## Sub-schemas
+## Websocket Response Schemas
 
-### QueueItemSchema
+<details id="mass-queue-get-info">
+<summary>`mass_queue/get_info`</summary>
+
+[EntityInfoResponse](#entityinforesponse) | [FailedWebsocketResponse](#failedwebsocketresponse)
+</details>
+
+<details id="mass-queue-get-queue-info">
+<summary>`mass_queue/get_queue_info`</summary>
+
+[QueueInfoResponse](#queueinforesponse) | [FailedWebsocketResponse](#failedwebsocketresponse)
+</details>
+
+<details id="mass-queue-get-user-info">
+<summary>`mass_queue/get_user_info`</summary>
+
+[User](#user) | [FailedWebsocketResponse](#failedwebsocketresponse)
+</details>
+
+<details id="mass-queue-get-image">
+<summary>`mass_queue/get_image`</summary>
+
+[FetchImageResponse](#fetchimageresponse) | [FailedWebsocketResponse](#failedwebsocketresponse)
+</details>
+
+<details id="mass-queue-get-access-token">
+<summary>`mass_queue/get_access_token`</summary>
+
+[GetAccessTokenResponse](#getaccesstokenresponse) | [FailedWebsocketResponse](#failedwebsocketresponse)
+</details>
+
+
+## Models
+
+<details id="QueueItemRecord">
+<summary>QueueItemRecord</summary>
 
 ```yaml
 queue_item_id: str
@@ -117,50 +194,243 @@ media_content_id: str
 media_image: str
 favorite: bool
 ```
+</details>
 
-### TrackSchema
+<details id="RecommendationList">
+<summary>RecommendationList</summary>
 
 ```yaml
-media_title: str
-media_content_id: str
-duration?: int
-media_image: str
-local_image_encoded?: str
-favorite: bool
-media_album_name: str
-media_artist: str
+item_id: str
+provider: str
+sort_name: str | None
+name: str
+uri: str | None
+icon: str | None
+image: str | None
+items: list[RecommendationItem]
 ```
+</details>
 
-### PlaylistTrackSchema
+<details id="RecommendationItem">
+<summary>RecommendationItem</summary>
 
 ```yaml
 media_title: str
 media_content_id: str
-duration?: int
-media_image: str
-local_image_encoded?: str
-favorite: bool
-media_album_name: str
-media_artist: str
+duration: int
+media_image: str | None
+favorite: bool = False
+item_id: str
+name: str
+sort_name: str | None
+uri: str
+media_type: MediaType
+image: str | None
+```
+</details>
+
+<details id="PlaylistItem">
+<summary>PlaylistItem</summary>
+
+```yaml
+media_title: str
+media_content_id: str
+duration: int
+media_image: str | None
+favorite: bool = False
 position: int
 ```
+</details>
 
-### PodcastEpisodeSchema
+<details id="TrackItem">
+<summary>TrackItem</summary>
 
 ```yaml
 media_title: str
 media_content_id: str
-duration?: int
-media_image: str
-local_image_encoded?: str
-favorite: bool
-media_album_name: str
+duration: int
+media_image: str | None
+favorite: bool = False
+media_album_name: str | None
 media_artist: str
+```
+</details>
+
+<details id="PodcastEpisodeItem">
+<summary>PodcastEpisodeItem</summary>
+
+```yaml
+media_title: str
+media_content_id: str
+duration: int
+media_image: str | None
+favorite: bool = False
 release_date: str
 ```
+</details>
 
-*Note: release date is a string representation of a date, formatted as `YYYY-MM-DDTHH:MM:SS`.*
 
-### RecommendationFolder
+<details id="Album">
+<summary>Album</summary>
 
-*See [music_assistant_models.media_items.RecommendationFolder](https://github.com/music-assistant/models/blob/0f2ad708ab26d2cc2ae008872afc00cd4a795380/music_assistant_models/media_items/media_item.py#L389)*
+See [music_assistant_models.media_items.Album](https://github.com/music-assistant/models/blob/cc8b8f4c8302a4dfef51c4b8775aec3188ee1f88/music_assistant_models/media_items/media_item.py#L338)
+</details>
+
+<details id="Artist">
+<summary>Artist</summary>
+
+See [music_assistant_models.media_items.Artist](https://github.com/music-assistant/models/blob/cc8b8f4c8302a4dfef51c4b8775aec3188ee1f88/music_assistant_models/media_items/media_item.py#L327)
+</details>
+
+<details id="Playlist">
+<summary>Playlist</summary>
+
+See [music_assistant_models.media_items.Playlist](https://github.com/music-assistant/models/blob/cc8b8f4c8302a4dfef51c4b8775aec3188ee1f88/music_assistant_models/media_items/media_item.py#L387)
+</details>
+
+<details id="Podcast">
+<summary>Podcast</summary>
+
+See [music_assistant_models.media_items.Podcast](https://github.com/music-assistant/models/blob/cc8b8f4c8302a4dfef51c4b8775aec3188ee1f88/music_assistant_models/media_items/media_item.py#L476)
+</details>
+
+
+<details id="BaseMediaItem">
+<summary>BaseMediaItem</summary>
+
+```yaml
+media_title: str
+media_content_id: str
+duration: int
+media_image: str | None
+favorite: bool = False
+```
+</details>
+
+<details id="FailedWebsocketResponse">
+<summary>FailedWebsocketResponse</summary>
+
+```yaml
+result: Literal[False]
+message: str
+```
+</details>
+
+<details id="EntityInfoResponse">
+<summary>EntityInfoResponse</summary>
+
+```yaml
+status: Literal[True]
+available: bool
+can_group_with: list[str]
+connection: EntityInfoConnectionInformation
+entries: EntityInfoEntriesInformation
+features: list[PlayerFeature]
+manufacturer: str | None
+model: str | None
+name: str
+player_id: str
+provider: str
+queue_id: str | None
+server: EntityInfoServerInformation
+synced_to: str | None
+type: PlayerType
+control_entities: PlayerControlEntities
+```
+</details>
+
+<details id="QueueInfoResponse">
+<summary>QueueInfoResponse</summary>
+
+```yaml
+status: Literal[True]
+autoplay_enabled: bool
+crossfade_enabled: bool
+display_name: str
+ended: bool
+flow_mode: bool
+playback_speed: float
+smart_fades_active: bool
+smart_shuffle_active: bool
+```
+</details>
+
+<details id="User">
+<summary>User</summary>
+
+See [music_assistant_models.auth.User](https://github.com/music-assistant/models/blob/cc8b8f4c8302a4dfef51c4b8775aec3188ee1f88/music_assistant_models/auth.py#L85)
+</details>
+
+<details id="FetchImageResponse">
+<summary>FetchImageResponse</summary>
+
+```yaml
+status: Literal[True]
+token: str
+```
+</details>
+
+<details id="GetAccessTokenResponse">
+<summary>GetAccessTokenResponse</summary>
+
+```yaml
+status: Literal[True]
+token: str
+```
+</details>
+
+<details id="EntityInfoConnectionInformation">
+<summary>EntityInfoConnectionInformation</summary>
+
+```yaml
+configuration_url: str | None
+url: str | None
+```
+</details>
+
+<details id="EntityInfoEntriesInformation">
+<summary>EntityInfoEntriesInformation</summary>
+
+```yaml
+music_assistant: str
+mass_queue: str
+```
+</details>
+
+<details id="PlayerFeature">
+<summary>PlayerFeature</summary>
+
+See [music_assistant_models.enums.PlayerFeature](https://github.com/music-assistant/models/blob/cc8b8f4c8302a4dfef51c4b8775aec3188ee1f88/music_assistant_models/enums.py#L630)
+</details>
+
+<details id="EntityInfoServerInformation">
+<summary>EntityInfoServerInformation</summary>
+
+```yaml
+connection: EntityInfoServerConnectionInformation
+```
+</details>
+
+<details id="PlayerControlEntities">
+<summary>PlayerControlEntities</summary>
+
+```yaml
+favorite: str | None = None
+crossfade: str | None = None
+autoplay: str | None = None
+bass: str | None = None
+treble: str | None = None
+loudness: str | None = None
+night_mode: str | None = None
+speech_enhancement: str | None = None
+```
+</details>
+
+<details id="EntityInfoServerConnectionInformation">
+<summary>EntityInfoServerConnectionInformation</summary>
+
+```yaml
+url: str | None
+websocket: str
+```
+</details>
