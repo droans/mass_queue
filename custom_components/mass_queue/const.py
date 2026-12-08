@@ -27,8 +27,6 @@ SERVICE_UNFAVORITE_CURRENT_ITEM = "unfavorite_current_item"
 
 # Player Services
 SERVICE_GET_GROUP_VOLUME = "get_group_volume"
-SERVICE_SET_AUTOPLAY = "set_autoplay"
-SERVICE_SET_CROSSFADE = "set_crossfade"
 SERVICE_SET_GROUP_VOLUME = "set_group_volume"
 SERVICE_SKIP = "skip"
 
