@@ -1,15 +1,15 @@
 """API endpoint to serve media images."""
 
 import logging
-from functools import lru_cache
 from typing import TYPE_CHECKING, cast
 
-from aiohttp import web
+from aiocache.decorators import cached
+from aiohttp import ClientTimeout, web
 from homeassistant.components.http import KEY_AUTHENTICATED, HomeAssistantView
 from homeassistant.helpers import aiohttp_client
 
 from .conf_entries import get_mass_queue_config_entry
-from .const import ATTR_TOKEN
+from .const import ATTR_TOKEN, DOWNLOAD_IMAGE_TIMEOUT
 
 if TYPE_CHECKING:
     from aiohttp import ClientResponse
@@ -65,8 +65,9 @@ class MediaImageView(HomeAssistantView):
         )
 
 
-@lru_cache(maxsize=512)
+@cached(ttl=14400)  # 4 hours
 async def download_image(hass: HomeAssistant, url: str) -> ClientResponse:
     """Download a single image."""
+    timeout = ClientTimeout(total=DOWNLOAD_IMAGE_TIMEOUT)
     session = aiohttp_client.async_get_clientsession(hass)
-    return await session.get(url)
+    return await session.get(url, timeout=timeout)
