@@ -184,12 +184,16 @@ def api_get_access_token(
     """Returns the current active access token."""
     config_entry_id = msg.get(ATTR_CONFIG_ENTRY_ID)
     entity_id = msg.get(ATTR_ENTITY_ID)
-    config_entry = ensure_entity_id_or_config_entry_id_for_mass_queue(
-        entity_id=entity_id,
-        config_entry_id=config_entry_id,
-    )
-    token = config_entry.runtime_data.token
-    connection.send_result(msg["id"], {"status": True, "token": token})
+    try:
+        config_entry = ensure_entity_id_or_config_entry_id_for_mass_queue(
+            entity_id=entity_id,
+            config_entry_id=config_entry_id,
+        )
+        token = config_entry.runtime_data.token
+        connection.send_result(msg["id"], {"status": True, "token": token})
+    except Exception as e:
+        logger.exception("Received exception getting access token:")
+        connection.send_result(msg["id"], {"status": False, "message": f"Received exception: {e}"})
 
 
 def ensure_entity_id_or_config_entry_id_for_mass_queue(
