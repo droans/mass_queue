@@ -82,9 +82,9 @@ def api_get_queue_info(
     result = get_queue_info(hass=hass, entity_id=entity_id)
     if result:
         dumped = result.model_dump()
-        dumped["result"] = True
+        dumped["status"] = True
     else:
-        dumped = {"result": False, "message": "No queue found."}
+        dumped = {"status": False, "message": "No queue found."}
     connection.send_result(msg["id"], dumped)
 
 
