@@ -1,15 +1,15 @@
-# ty:ignore[unresolved-import]
-"""Initialize component."""
-
-from __future__ import annotations
+"""Initialize custom component."""
 
 import asyncio
+import logging
+import random
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_URL, EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -19,6 +19,7 @@ from homeassistant.helpers.issue_registry import (
     async_create_issue,
     async_delete_issue,
 )
+from homeassistant.helpers.typing import ConfigType
 from music_assistant_client import MusicAssistantClient
 from music_assistant_client.exceptions import (
     CannotConnect,
@@ -33,16 +34,14 @@ from music_assistant_models.errors import (
     MusicAssistantError,
 )
 
-from .actions import (
-    MassQueueActions,
-    get_music_assistant_client,
-    setup_controller_and_actions,
-)
-from .const import CONF_TOKEN, DOMAIN, LOGGER
+from .actions import setup_actions
+from .api import MediaImageView
+from .const import CONF_TOKEN, DOMAIN
 from .services import register_actions
+from .utils import get_mass_client
 from .websocket_commands import (
-    api_download_and_encode_image,
-    api_download_images,
+    api_fetch_image,
+    api_get_access_token,
     api_get_entity_info,
     api_get_queue_info,
     api_get_user_info,
@@ -50,12 +49,18 @@ from .websocket_commands import (
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
-    from homeassistant.helpers.typing import ConfigType, Event
+    from homeassistant.helpers.event import Event
+    from homeassistant.helpers.typing import ConfigType
+
+    from .actions import MassQueueActions
+
+logger = logging.getLogger(__name__)
 
 PLATFORMS = []
 
 CONNECT_TIMEOUT = 10
 LISTEN_READY_TIMEOUT = 30
+
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -69,6 +74,7 @@ class MusicAssistantQueueEntryData:
     mass: MusicAssistantClient
     actions: MassQueueActions
     listen_task: asyncio.Task
+    token: str
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
@@ -113,7 +119,7 @@ async def async_setup_entry(  # noqa: PLR0915
         exc = f"Failed to connect to music assistant server {mass_url}: {err}"
         raise ConfigEntryNotReady(exc) from err
     except MusicAssistantError as err:
-        LOGGER.exception("Failed to connect to music assistant server", exc_info=err)
+        logger.exception("Failed to connect to music assistant server", exc_info=err)
         exc = f"Unknown error connecting to the Music Assistant server {mass_url}"
         raise ConfigEntryNotReady(
             exc,
@@ -143,14 +149,17 @@ async def async_setup_entry(  # noqa: PLR0915
         raise ConfigEntryNotReady(exc) from err
 
     # store the listen task and mass client in the entry data
-    actions = await setup_controller_and_actions(hass, mass, entry)
+    actions = await setup_actions(hass, mass, entry)
     register_actions(hass)
-    entry.runtime_data = MusicAssistantQueueEntryData(mass, actions, listen_task)
-    websocket_api.async_register_command(hass, api_download_images)
-    websocket_api.async_register_command(hass, api_download_and_encode_image)
+    token = f"{random.getrandbits(256)}"[2:]
+    entry.runtime_data = MusicAssistantQueueEntryData(mass, actions, listen_task, token)
+    logger.debug("Registering API endpoint")
+    hass.http.register_view(MediaImageView(hass))
+    websocket_api.async_register_command(hass, api_fetch_image)
     websocket_api.async_register_command(hass, api_get_entity_info)
     websocket_api.async_register_command(hass, api_get_user_info)
     websocket_api.async_register_command(hass, api_get_queue_info)
+    websocket_api.async_register_command(hass, api_get_access_token)
 
     # If the listen task is already failed, we need to raise ConfigEntryNotReady
     if listen_task.done() and (listen_error := listen_task.exception()) is not None:
@@ -175,18 +184,18 @@ async def _client_listen(
     """Listen with the client."""
     try:
         await mass.start_listening(init_ready)
-    except MusicAssistantError as err:
+    except MusicAssistantError:
         if entry.state != ConfigEntryState.LOADED:
             raise
-        LOGGER.error("Failed to listen: %s", err)
-    except Exception as err:  # pylint: disable=broad-except
+        logger.exception("Failed to listen:")
+    except Exception:  # pylint: disable=broad-except
         # We need to guard against unknown exceptions to not crash this task.
         if entry.state != ConfigEntryState.LOADED:
             raise
-        LOGGER.exception("Unexpected exception: %s", err)
+        logger.exception("Unexpected exception:")
 
     if not hass.is_stopping:
-        LOGGER.debug("Disconnected from server. Reloading integration")
+        logger.debug("Disconnected from server. Reloading integration")
         hass.async_create_task(hass.config_entries.async_reload(entry.entry_id))
 
 
@@ -203,23 +212,19 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_config_entry_device(
-    hass: HomeAssistant,
+    _hass: HomeAssistant,
     config_entry: ConfigEntry,
     device_entry: dr.DeviceEntry,
 ) -> bool:
     """Remove a config entry from a device."""
     player_id = next(
-        (
-            identifier[1]
-            for identifier in device_entry.identifiers
-            if identifier[0] == DOMAIN
-        ),
+        (identifier[1] for identifier in device_entry.identifiers if identifier[0] == DOMAIN),
         None,
     )
     if player_id is None:
         # this should not be possible at all, but guard it anyways
         return False
-    mass = get_music_assistant_client(hass, config_entry.entry_id)
+    mass = get_mass_client(config_entry.entry_id)
     if mass.players.get(player_id) is None:
         # player is already removed on the server, this is an orphaned device
         return True

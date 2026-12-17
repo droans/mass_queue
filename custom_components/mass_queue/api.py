@@ -1,0 +1,73 @@
+"""API endpoint to serve media images."""
+
+import logging
+from typing import TYPE_CHECKING, cast
+
+from aiocache.decorators import cached
+from aiohttp import ClientTimeout, web
+from homeassistant.components.http import KEY_AUTHENTICATED, HomeAssistantView
+from homeassistant.helpers import aiohttp_client
+
+from .conf_entries import get_mass_queue_config_entry
+from .const import ATTR_TOKEN, DOWNLOAD_IMAGE_TIMEOUT
+
+if TYPE_CHECKING:
+    from aiohttp import ClientResponse
+    from homeassistant.core import HomeAssistant
+
+    from . import MusicAssistantQueueEntryData
+
+logger = logging.getLogger(__name__)
+
+
+class MediaImageView(HomeAssistantView):
+    """API to return proxied media images."""
+
+    requires_auth = False
+    url = "/api/mass_queue_proxy/image/{config_entry_id}/{media_item_uri}"
+    name = "api:mass_queue:image_proxy"
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Initialize view."""
+        self.hass = hass
+
+    def validate_token(self, config_entry_data: MusicAssistantQueueEntryData, token: str) -> bool:
+        """Check if token is valid."""
+        return config_entry_data.token == token
+
+    async def get(self, request: web.Request, config_entry_id: str, media_item_uri: str) -> web.StreamResponse:
+        """Start a download request."""
+        token = request.query.get(ATTR_TOKEN, "")
+        config_entry = get_mass_queue_config_entry(config_entry_id=config_entry_id)
+        config_entry_data = cast("MusicAssistantQueueEntryData", config_entry.runtime_data)
+        authenticated = request[KEY_AUTHENTICATED] or self.validate_token(
+            config_entry_data=config_entry.runtime_data,
+            token=token,
+        )
+        if not authenticated:
+            raise web.HTTPUnauthorized
+        msg = f"Got request to proxy image for media URI {media_item_uri}"
+        logger.debug(msg)
+        client = config_entry_data.mass
+        media_item = await client.music.get_item_by_uri(uri=media_item_uri)
+        media_image_url = client.get_media_item_image_url(item=media_item)
+        if not media_image_url:
+            msg = f"Cannot find media image for URI {media_item_uri}!"
+            logger.error(msg)
+            raise web.HTTPNotFound
+        image = await download_image(hass=self.hass, url=media_image_url)
+        content_type = image.content_type
+        content_length = image.content_length or image.content.total_bytes
+        return web.Response(
+            content_type=content_type,
+            body=image.content,
+            headers={"Content-Length": str(content_length)},
+        )
+
+
+@cached(ttl=14400)  # 4 hours
+async def download_image(hass: HomeAssistant, url: str) -> ClientResponse:
+    """Download a single image."""
+    timeout = ClientTimeout(total=DOWNLOAD_IMAGE_TIMEOUT)
+    session = aiohttp_client.async_get_clientsession(hass)
+    return await session.get(url, timeout=timeout)

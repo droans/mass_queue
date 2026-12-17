@@ -51,6 +51,7 @@ get_queue_items:
         entity:
           domain: media_player
           integration: music_assistant
+
 remove_queue_item:
   fields:
     queue_item_id:
@@ -66,6 +67,13 @@ remove_queue_item:
         entity:
           domain: media_player
           integration: music_assistant
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
 move_queue_item_up:
   fields:
     queue_item_id:
@@ -81,6 +89,13 @@ move_queue_item_up:
         entity:
           domain: media_player
           integration: music_assistant
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
 move_queue_item_down:
   fields:
     queue_item_id:
@@ -96,6 +111,13 @@ move_queue_item_down:
         entity:
           domain: media_player
           integration: music_assistant
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
 move_queue_item_next:
   fields:
     queue_item_id:
@@ -111,6 +133,13 @@ move_queue_item_next:
         entity:
           domain: media_player
           integration: music_assistant
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
 skip:
   fields:
     entity:
@@ -132,6 +161,13 @@ skip:
           step: 1
           unit_of_measurement: "s"
           mode: box
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
 play_queue_item:
   fields:
     queue_item_id:
@@ -147,6 +183,13 @@ play_queue_item:
         entity:
           domain: media_player
           integration: music_assistant
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
 send_command:
   fields:
     command:
@@ -179,6 +222,7 @@ unfavorite_current_item:
         entity:
           domain: media_player
           integration: music_assistant
+
 get_recommendations:
   fields:
     entity:
@@ -196,6 +240,13 @@ get_recommendations:
       selector:
         text:
           multiple: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
 get_group_volume:
   fields:
     entity:
@@ -206,6 +257,7 @@ get_group_volume:
         entity:
           domain: media_player
           integration: music_assistant
+
 set_group_volume:
   fields:
     entity:
@@ -238,6 +290,12 @@ clear_queue_from_here:
         entity:
           domain: media_player
           integration: music_assistant
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
 get_playlist_tracks:
   fields:
     config_entry_id:
@@ -253,15 +311,13 @@ get_playlist_tracks:
         text:
       example: "library://playlist/12"
       required: true
-    page:
-      selector:
-        number:
-          min: 0
-          max: 1000
-          step: 1
-          mode: box
+    username:
+      name: "Username"
       required: false
-      example: 0
+      example: "john"
+      selector:
+        text:
+
 get_album_tracks:
   fields:
     config_entry_id:
@@ -277,15 +333,13 @@ get_album_tracks:
         text:
       example: "library://album/12"
       required: true
-    page:
-      selector:
-        number:
-          min: 0
-          max: 1000
-          step: 1
-          mode: box
+    username:
+      name: "Username"
       required: false
-      example: 0
+      example: "john"
+      selector:
+        text:
+
 get_artist_tracks:
   fields:
     config_entry_id:
@@ -301,15 +355,67 @@ get_artist_tracks:
         text:
       example: "library://artist/12"
       required: true
-    page:
-      selector:
-        number:
-          min: 0
-          max: 1000
-          step: 1
-          mode: box
+    username:
+      name: "Username"
       required: false
-      example: 0
+      example: "john"
+      selector:
+        text:
+
+get_artist_top_tracks:
+  fields:
+    config_entry_id:
+      name: Config Entry ID
+      required: true
+      selector:
+        config_entry:
+          integration: mass_queue
+    uri:
+      name: Artist URI
+      description: URI for the artist
+      selector:
+        text:
+      example: "library://artist/12"
+      required: true
+
+get_artist_top_albums:
+  fields:
+    config_entry_id:
+      name: Config Entry ID
+      required: true
+      selector:
+        config_entry:
+          integration: mass_queue
+    uri:
+      name: Artist URI
+      description: URI for the artist
+      selector:
+        text:
+      example: "library://artist/12"
+      required: true
+
+get_artist_albums:
+  fields:
+    config_entry_id:
+      name: Config Entry ID
+      required: true
+      selector:
+        config_entry:
+          integration: mass_queue
+    uri:
+      name: Artist URI
+      description: URI for the artist
+      selector:
+        text:
+      example: "library://artist/12"
+      required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
 get_podcast_episodes:
   fields:
     config_entry_id:
@@ -325,6 +431,13 @@ get_podcast_episodes:
         text:
       example: "library://podcast/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
 get_album:
   fields:
     config_entry_id:
@@ -340,6 +453,13 @@ get_album:
         text:
       example: "library://album/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
 get_artist:
   fields:
     config_entry_id:
@@ -355,6 +475,13 @@ get_artist:
         text:
       example: "library://artist/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
 get_playlist:
   fields:
     config_entry_id:
@@ -370,6 +497,13 @@ get_playlist:
         text:
       example: "library://playlist/12"
       required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
 get_podcast:
   fields:
     config_entry_id:
@@ -385,21 +519,13 @@ get_podcast:
         text:
       example: "library://podcast/12"
       required: true
-get_similar_artists:
-  fields:
-    config_entry_id:
-      name: Config Entry ID
-      required: true
-      selector:
-        config_entry:
-          integration: mass_queue
-    uri:
-      name: Artist URI
-      description: URI for the Artist
+    username:
+      name: "Username"
+      required: false
+      example: "john"
       selector:
         text:
-      example: "library://artist/12"
-      required: true
+
 get_similar_tracks:
   fields:
     config_entry_id:
@@ -415,6 +541,23 @@ get_similar_tracks:
         text:
       example: "library://track/12"
       required: true
+
+get_similar_artists:
+  fields:
+    config_entry_id:
+      name: Config Entry ID
+      required: true
+      selector:
+        config_entry:
+          integration: mass_queue
+    uri:
+      name: Artist URI
+      description: URI for the Artist
+      selector:
+        text:
+      example: "library://artist/12"
+      required: true
+
 remove_playlist_tracks:
   fields:
     config_entry_id:
@@ -432,35 +575,53 @@ remove_playlist_tracks:
       selector:
         text:
           multiple: true
-set_autoplay:
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
+get_dynamic_playlist:
   fields:
-    entity:
-      name: Entity
-      description: Music Assistant Media Player Entity
+    config_entry_id:
+      name: Config Entry ID
       required: true
       selector:
-        entity:
-          domain: media_player
-          integration: music_assistant
-    enabled:
-      name: Enabled
-      description: Enable/Disable autoplay.
-      required: true
+        config_entry:
+          integration: mass_queue
+    uri:
+      name: Artist URI
+      description: URI for the artist
       selector:
-        boolean:
-set_crossfade:
+        text:
+      example: "library://artist/12"
+      required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+
+get_dynamic_playlist_tracks:
   fields:
-    entity:
-      name: Entity
-      description: Music Assistant Media Player Entity
+    config_entry_id:
+      name: Config Entry ID
       required: true
       selector:
-        entity:
-          domain: media_player
-          integration: music_assistant
-    enabled:
-      name: Enabled
-      description: Enable/Disable autoplay.
-      required: true
+        config_entry:
+          integration: mass_queue
+    uri:
+      name: Artist URI
+      description: URI for the artist
       selector:
-        boolean:
+        text:
+      example: "library://artist/12"
+      required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:

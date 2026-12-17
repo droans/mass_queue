@@ -1,0 +1,20 @@
+{
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.fixAll.ruff": "explicit",
+      "source.organizeImports.ruff": "explicit",
+    }
+  },
+  "python-envs.pythonProjects": [
+    {
+      "path": ".venv"
+    }
+  ],
+  "ruff.lineLength": 120,
+  "jupyter.notebookFileRoot": "${workspaceFolder}",
+  "terminal.integrated.env.linux": {
+    "VIRTUAL_ENV": "${workspaceFolder}/.venv"
+  },
+}

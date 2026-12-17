@@ -1,363 +1,539 @@
-# ty:ignore[unresolved-import]
-"""Utilities."""
-
-from __future__ import annotations
+"""Controllers for the queue and players cache."""
 
 import base64
+import logging
 import urllib.parse
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast, overload
 
-from aiocache import cached
+from aiocache.decorators import cached
 from aiocache.serializers import PickleSerializer
-from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import async_get_hass, callback
+from aiohttp import ClientTimeout
+from homeassistant.core import HomeAssistant, ServiceCall, State, async_get_hass
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import aiohttp_client
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from music_assistant_models.enums import ImageType
+from music_assistant_models.media_items import (
+    Album,
+    Audiobook,
+    Track,
+)
+
+from custom_components.mass_queue.models.mass_queue import (
+    EntityInfoConnectionInformation,
+    EntityInfoEntriesInformation,
+    EntityInfoResponse,
+    EntityInfoServerConnectionInformation,
+    EntityInfoServerInformation,
+    PlayerControlEntities,
+    QueueInfoResponse,
+)
+
+from .conf_entries import (
+    get_config_entry,
+    get_mass_queue_entry_for_entity,
+    get_music_assistant_config_entry_id_for_entity,
+)
+from .const import (
+    ATTR_CONFIG_ENTRY_ID,
+    ATTR_PLAYER_ENTITY,
+    ATTR_POSITION,
+    ATTR_QUEUE_ID,
+    ATTR_QUEUE_ITEM_ID,
+    ATTR_URI,
+    DOWNLOAD_IMAGE_TIMEOUT,
+    ControlEntityTranslationKeys,
+)
+from .models.media_item import PlaylistItem, PodcastEpisodeItem, QueueItemRecord, TrackItem
 
 if TYPE_CHECKING:
-    from homeassistant.core import HomeAssistant
+    from collections.abc import Sequence
+
+    from homeassistant.helpers.device_registry import DeviceEntry
+    from homeassistant.helpers.entity_registry import RegistryEntry
     from music_assistant_client import MusicAssistantClient
-
-    from . import MassQueueEntryData
-
-from .const import ATTR_QUEUE_ID, LOGGER
-
-
-@callback
-def _get_config_entry(
-    hass: HomeAssistant,
-    config_entry_id: str,
-) -> MusicAssistantClient:
-    """Get Music Assistant Client from config_entry_id."""
-    entry: MassQueueEntryData | None
-    if not (entry := hass.config_entries.async_get_entry(config_entry_id)):
-        exc = "Entry not found."
-        raise ServiceValidationError(exc)
-    if entry.state is not ConfigEntryState.LOADED:
-        exc = "Entry not loaded"
-        raise ServiceValidationError(exc)
-    return entry
-
-
-def get_mass_queue_entry(hass, entity_id):
-    """Gets the actions for the selected entity."""
-    mass_entry = get_mass_entry(hass, entity_id)
-    unique_id = mass_entry.unique_id
-    return find_mass_queue_entry_from_unique_id(hass, unique_id)
-
-
-def get_entity_actions_controller(hass, entity_id):
-    """Gets the actions for the selected entity."""
-    mass_queue_entry = get_mass_queue_entry(hass, entity_id)
-    return mass_queue_entry.runtime_data.actions
-
-
-def get_mass_client(hass, entity_id):
-    """Gets the actions for the selected entity."""
-    mass_queue_entry = get_mass_queue_entry(hass, entity_id)
-    return mass_queue_entry.runtime_data.mass
-
-
-def get_mass_entry(hass, entity_id):
-    """Helper function to pull MA Config Entry."""
-    config_id = _get_mass_entity_config_entry_id(hass, entity_id)
-    return _get_config_entry(hass, config_id)
-
-
-def _get_mass_entity_config_entry_id(hass, entity_id):
-    """Helper to grab config entry ID from entity ID."""
-    registry = er.async_get(hass)
-    return registry.async_get(entity_id).config_entry_id
-
-
-def find_mass_queue_entry_from_unique_id(hass: HomeAssistant, unique_id: str):
-    """Finds the mass_queue entry for the given MA URL."""
-    entries = _get_mass_queue_entries(hass)
-    for entry in entries:
-        if entry.unique_id == unique_id:
-            return entry
-    msg = f"Cannot find entry for Music Assistant Queue Actions with unique ID {unique_id}. Are the integrations for Music Assistant and Music Assistant Queue Actions configured?"
-    raise ServiceValidationError(msg)
-
-
-def _get_mass_queue_entries(hass):
-    """Gets all entries for mass_queue domain."""
-    entries = hass.config_entries.async_entries()
-    return [entry for entry in entries if entry.domain == "mass_queue"]
-
-
-def format_event_data_queue_item(queue_item):
-    """Format event data results for usage by controller."""
-    if queue_item is None:
-        return None
-    if queue_item.get("queue_id") is None:
-        return queue_item
-    item_cp = queue_item.copy()
-    if "streamdetails" in item_cp:
-        item_cp.pop("streamdetails")
-    if "media_item" in item_cp:
-        item_cp.pop("media_item")
-    return item_cp
-
-
-def format_queue_updated_event_data(event: dict):
-    """Format queue updated results for usage by controller."""
-    event_data = event.copy()
-    event_data["current_item"] = format_event_data_queue_item(
-        event_data.get("current_item"),
+    from music_assistant_models.auth import User
+    from music_assistant_models.media_items import (
+        MediaItemImage,
+        PlayableMediaItemType,
+        PodcastEpisode,
+        Radio,
+        SoundEffect,
     )
-    event_data["next_item"] = format_event_data_queue_item(event_data.get("next_item"))
-    return event_data
+    from music_assistant_models.queue_item import QueueItem
+
+    from . import MusicAssistantQueueEntryData
+    from .actions import MassQueueActions
+
+logger = logging.getLogger(__name__)
 
 
-def get_queue_id_from_player_data(player_data):
-    """Force as dict if not already."""
-    data = player_data.to_dict() if type(player_data) is not dict else player_data
-    current_media = data.get("current_media", None)
-    if current_media is None:
+def get_mass_client(entity_id: str) -> MusicAssistantClient:
+    """Get the Music Assistant Client for an entity."""
+    entry = get_mass_queue_entry_for_entity(entity_id=entity_id)
+    runtime_data = cast("MusicAssistantQueueEntryData", entry.runtime_data)
+    return runtime_data.mass
+
+
+@overload
+def get_actions_controller(*, entity_id: str) -> MassQueueActions: ...
+
+
+@overload
+def get_actions_controller(*, config_entry_id: str) -> MassQueueActions: ...
+
+
+def get_actions_controller(
+    *,
+    entity_id: str | None = None,
+    config_entry_id: str | None = None,
+) -> MassQueueActions:
+    """Get the actions controller for the associated entity."""
+    if not entity_id and not config_entry_id:
+        msg = "Cannot get actions controller - require one of `entity_id` or `config_entry_id`!"
+        raise ServiceValidationError(msg)
+    if entity_id:
+        entry = get_mass_queue_entry_for_entity(entity_id=entity_id)
+    elif config_entry_id:
+        entry = get_config_entry(config_entry_id=config_entry_id)
+    runtime_data = cast("MusicAssistantQueueEntryData", entry.runtime_data)
+    return runtime_data.actions
+
+
+def process_playlist_items(
+    *,
+    mass_client: MusicAssistantClient,
+    track_items: Sequence[Track | Radio | PodcastEpisode | Audiobook | SoundEffect],
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
+) -> list[PlaylistItem]:
+    """Process the playlist items for responses."""
+    return [
+        process_playlist_item(
+            mass_client=mass_client,
+            track_item=track_item,
+            config_entry_id=config_entry_id,
+            token=token,
+            proxy_inaccessible=proxy_inaccessible,
+        )
+        for track_item in track_items
+    ]
+
+
+def process_playlist_item(
+    *,
+    mass_client: MusicAssistantClient,
+    track_item: Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
+) -> PlaylistItem:
+    """Process a single playlist item for response."""
+    processed_track = process_track_item(
+        mass_client=mass_client,
+        track_item=track_item,
+        config_entry_id=config_entry_id,
+        token=token,
+        proxy_inaccessible=proxy_inaccessible,
+    )
+    dumped = processed_track.model_dump()
+    dumped[ATTR_POSITION] = track_item.position
+    return PlaylistItem.model_validate(dumped)
+
+
+def process_podcast_episodes(
+    *,
+    mass_client: MusicAssistantClient,
+    podcast_episodes: Sequence[PodcastEpisode],
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
+) -> list[PodcastEpisodeItem]:
+    """Process the podcast episodes for responses."""
+    return [
+        process_podcast_episode(
+            mass_client=mass_client,
+            podcast_episode=podcast_episode,
+            config_entry_id=config_entry_id,
+            token=token,
+            proxy_inaccessible=proxy_inaccessible,
+        )
+        for podcast_episode in podcast_episodes
+    ]
+
+
+def process_podcast_episode(
+    *,
+    mass_client: MusicAssistantClient,
+    podcast_episode: PodcastEpisode,
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
+) -> PodcastEpisodeItem:
+    """Process a single podcast episode for response."""
+    image = get_image_url_or_proxy(
+        mass_client=mass_client,
+        media_item=podcast_episode,
+        config_entry_id=config_entry_id,
+        token=token,
+        proxy_inaccessible=proxy_inaccessible,
+    )
+    media_title = podcast_episode.name
+    media_content_id = podcast_episode.uri or ""
+    favorite = podcast_episode.favorite or False
+    duration = podcast_episode.duration
+    metadata = podcast_episode.metadata.to_dict()
+    release_date = metadata.get("release_date") or "1970-01-01T00:00:00+00:00"
+
+    return PodcastEpisodeItem(
+        media_title=media_title,
+        media_content_id=media_content_id,
+        duration=duration,
+        media_image=image,
+        favorite=favorite,
+        release_date=release_date,
+    )
+
+
+def process_track_items(
+    *,
+    mass_client: MusicAssistantClient,
+    track_items: Sequence[Track | Radio | PodcastEpisode | Audiobook | SoundEffect],
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
+) -> list[TrackItem]:
+    """Process the track items for responses."""
+    return [
+        process_track_item(
+            mass_client=mass_client,
+            track_item=track_item,
+            config_entry_id=config_entry_id,
+            token=token,
+            proxy_inaccessible=proxy_inaccessible,
+        )
+        for track_item in track_items
+    ]
+
+
+def process_track_item(
+    *,
+    mass_client: MusicAssistantClient,
+    track_item: Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
+) -> TrackItem:
+    """Process a single track item for response."""
+    image = get_image_url_or_proxy(
+        mass_client=mass_client,
+        media_item=track_item,
+        config_entry_id=config_entry_id,
+        token=token,
+        proxy_inaccessible=proxy_inaccessible,
+    )
+    album = cast("Album | None", track_item.album) if hasattr(track_item, "album") else None
+    media_album_name = album.name if album else None
+    media_title = track_item.name
+    media_content_id = track_item.uri or ""
+    favorite = track_item.favorite or False
+    artists = get_media_artists_string(track_item)
+    duration = track_item.duration or 0
+    return TrackItem(
+        media_title=media_title,
+        media_content_id=media_content_id,
+        duration=duration,
+        media_image=image,
+        favorite=favorite,
+        media_album_name=media_album_name,
+        media_artist=artists,
+    )
+
+
+def process_queue_items(
+    *,
+    mass_client: MusicAssistantClient,
+    queue_items: Sequence[QueueItem],
+    config_enry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
+) -> list[QueueItemRecord]:
+    """Process queue items."""
+    return [
+        process_queue_item(
+            mass_client=mass_client,
+            queue_item=queue_item,
+            config_entry_id=config_enry_id,
+            token=token,
+            proxy_inaccessible=proxy_inaccessible,
+        )
+        for queue_item in queue_items
+    ]
+
+
+def process_queue_item(
+    *,
+    mass_client: MusicAssistantClient,
+    queue_item: QueueItem,
+    config_entry_id: str,
+    token: str,
+    proxy_inaccessible: bool,
+) -> QueueItemRecord:
+    """Process a single queue item."""
+    image = get_image_url_or_proxy(
+        mass_client=mass_client,
+        media_item=queue_item,
+        config_entry_id=config_entry_id,
+        token=token,
+        proxy_inaccessible=proxy_inaccessible,
+    )
+    media_item = queue_item.media_item
+    album_name = get_media_album_name(media_item=media_item)
+    media_title = media_item.name if media_item else ""
+    media_content_id = media_item.uri if media_item else ""
+    favorite = (media_item.favorite if media_item else "") or False
+    artists = get_media_artists_string(media_item)
+    return QueueItemRecord(
+        queue_item_id=queue_item.queue_item_id,
+        media_title=media_title,
+        media_album_name=album_name,
+        media_artist=artists,
+        media_content_id=media_content_id or "",
+        media_image=image or "",
+        favorite=favorite,
+    )
+
+
+def get_image_url_or_proxy(
+    *,
+    mass_client: MusicAssistantClient,
+    media_item: QueueItem | Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
+    config_entry_id: str,
+    token: str,
+    image_type: ImageType = ImageType.THUMB,
+    proxy_inaccessible: bool,
+) -> str | None:
+    """Retrieves the image URL or proxied image if unavailable."""
+    media_image = mass_client.music.get_media_item_image(media_item, type=image_type)
+    if not media_image:
         return None
-    return current_media.get("queue_id")
+    if media_image.remotely_accessible:
+        return mass_client.get_image_url(media_image)
+    return (
+        get_image_proxy_url(media_item=media_item, config_entry_id=config_entry_id, token=token)
+        if proxy_inaccessible
+        else None
+    )
 
 
-def return_image_or_none(img_data: dict | None, remotely_accessible: bool):
-    """Returns None if image is not present or not remotely accessible."""
-    if type(img_data) is dict:
-        img = img_data.get("path")
-        remote = img_data.get("remotely_accessible")
-        if remote or not remotely_accessible:
-            return img
-    return None
+def get_media_artists_string(media_item: PlayableMediaItemType | None) -> str:
+    """Return the media artists as a joined string if they are present."""
+    if isinstance(media_item, Audiobook):
+        artists = media_item.authors
+    elif isinstance(media_item, (Track, Album)):
+        artists = media_item.artists
+    else:
+        return ""
+    return ", ".join([artist if isinstance(artist, str) else artist.name for artist in artists])
 
 
-def search_image_list(images: list, remotely_accessible: bool):
-    """Checks through a list of image data and attempts to find an image."""
-    result = None
-    for item in images:
-        image = return_image_or_none(item, remotely_accessible)
-        if image is not None:
-            result = image
-            break
-    return result
+def get_media_album_name(media_item: PlayableMediaItemType | None) -> str:
+    """Return the media album name if present."""
+    if not isinstance(media_item, (Track)):
+        return ""
+    album = media_item.album
+    if not album:
+        return ""
+    return album.name
 
 
-def find_image_from_image(data: dict, remotely_accessible: bool):
-    """Attempts to find the image via the image key."""
-    img_data = data.get("image")
-    return return_image_or_none(img_data, remotely_accessible)
+async def get_image_for_item(
+    *,
+    mass_client: MusicAssistantClient,
+    queue_item: QueueItem | Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
+    download_local: bool,
+    image_type: ImageType = ImageType.THUMB,
+) -> str | None:
+    """Get the image URL or b64-encoded string for an image.
+
+    If `download_local` is True and the image is not accessible, returns a b64 encoded string instead.
+    """
+    media_image = mass_client.music.get_media_item_image(queue_item, type=image_type)
+    return (
+        await get_image(mass_client=mass_client, image=media_image, download_local=download_local)
+        if media_image
+        else None
+    )
 
 
-def find_image_from_metadata(data: dict, remotely_accessible: bool):
-    """Attempts to find the image via the metadata key."""
-    metadata = data.get("metadata", {})
-    img_data = metadata.get("images")
-    if img_data is None:
-        return None
-    return search_image_list(img_data, remotely_accessible)
+async def get_image(
+    *,
+    mass_client: MusicAssistantClient,
+    image: MediaItemImage,
+    download_local: bool,
+) -> str:
+    """Get the image URL or b64-encoded string for an image.
+
+    If `download_local` is True and the image is not accessible, returns a b64 encoded string instead.
+    """
+    if not image.remotely_accessible and download_local:
+        return await get_local_image(mass_client=mass_client, image=image)
+    return mass_client.get_image_url(image)
 
 
-def find_image_from_album(data: dict, remotely_accessible: bool):
-    """Attempts to find the image via the album key."""
-    album = data.get("album") or {}
-    metadata = album.get("metadata") or {}
-    img_data = metadata.get("images")
-    if img_data is None:
-        return None
-    return search_image_list(img_data, remotely_accessible)
+async def get_local_image(*, mass_client: MusicAssistantClient, image: MediaItemImage) -> str:
+    """Download and encode the URL from the image."""
+    url = mass_client.get_image_url(image)
+    return await _download_local_image(url)
 
 
-def find_image_from_artists(data: dict, remotely_accessible: bool):
-    """Attempts to find the image via the artists key."""
-    artist = data.get("artist", {})
-    img_data = artist.get("image") or []
-    img_data += artist.get("metadata", {})
-    if len(img_data):
-        return search_image_list(img_data, remotely_accessible)
-    if isinstance(img_data, dict):
-        return return_image_or_none(img_data, remotely_accessible)
-    return None
-
-
-def find_image(data: dict, remotely_accessible: bool = True):
-    """Returns None if image is not present or not remotely accessible."""
-    media_item = data.get("media_item", data)
-
-    from_image = find_image_from_image(data, remotely_accessible)
-    from_metadata = find_image_from_metadata(media_item, remotely_accessible)
-    from_album = find_image_from_album(data, remotely_accessible)
-    from_artists = find_image_from_artists(data, remotely_accessible)
-    return from_image or from_metadata or from_album or from_artists
-
-
-def _get_recommendation_item_image_from_metadata(item: dict):
-    try:
-        images = item["metadata"]["images"]
-        accessible = [image for image in images if image["remotely_accessible"]]
-        if accessible:
-            return accessible[0]["path"]
-    except:  # noqa: E722 S110
-        pass
-    return ""
-
-
-def _get_recommendation_item_image_from_image(item: dict):
-    try:
-        image_data = item["image"]
-        accessible = image_data["remotely_accessible"]
-        if accessible:
-            return image_data["path"]
-    except:  # noqa: E722 S110
-        pass
-    return ""
-
-
-def _get_recommendation_item_image(item: dict):
-    meta_img = _get_recommendation_item_image_from_metadata(item)
-    img_img = _get_recommendation_item_image_from_image(item)
-    if len(meta_img):
-        return meta_img
-    return img_img
-
-
-def process_recommendation_section_item(item: dict):
-    """Process and reformat a single recommendation item."""
-    LOGGER.debug(f"Got section item: {item}")
-    return {
-        "item_id": item["item_id"],
-        "name": item["name"],
-        "sort_name": item["sort_name"],
-        "uri": item["uri"],
-        "media_type": item["media_type"],
-        "image": _get_recommendation_item_image(item),
-    }
-
-
-def process_recommendation_section_items(items: list):
-    """Process and reformat items for a single recommendation section."""
-    return [process_recommendation_section_item(item) for item in items]
-
-
-def process_recommendation_section(section):
-    """Process and reformat a single recommendation section."""
-    LOGGER.debug(f"Got section: {section}")
-    return {
-        "item_id": section["item_id"],
-        "provider": section["provider"],
-        "sort_name": section["sort_name"],
-        "name": section["name"],
-        "uri": section["uri"],
-        "icon": section["icon"],
-        "image": section["image"],
-        "items": process_recommendation_section_items(section["items"]),
-    }
-
-
-def process_recommendations(recs: list):
-    """Process and reformat items all recommendation sections."""
-    result = []
-    for rec in recs:
-        processed = process_recommendation_section(rec)
-        if len(processed["items"]):
-            result.append(processed)
-    return result
-
-
-def generate_image_url_from_image_data(image_data: dict, client):
-    """Generates an image URL from `image_data`."""
-    img_path = image_data["path"]
-    provider = image_data["provider"]
-    base_url = "" if img_path.startswith("http") else client.server_url
-    img = urllib.parse.quote_plus(urllib.parse.quote_plus(img_path))
-    return f"{base_url}/imageproxy?provider={provider}&size=256&format=png&path={img}"
-
-
-async def download_single_image_from_image_data(
-    image_data: dict,
-    entity_id,
-    hass,
-    session,
-):
-    """Downloads a single image from Music Assistant and returns the base64 encoded string."""
-    entry = get_mass_entry(hass, entity_id)
-    client = entry.runtime_data.mass
-    url = generate_image_url_from_image_data(image_data, client)
-    try:
-        req = await session.get(url)
-        read = await req.content.read()
-        return f"data:image;base64,{base64.b64encode(read).decode('utf-8')}"
-    except:  # noqa: E722
-        LOGGER.error(f"Unable to get image with data {image_data}")
-        return None
-
-
-@cached(serializer=PickleSerializer())
-async def download_and_encode_image(url: str):
-    """Downloads and encodes a single image from the given URL."""
+@cached(serializer=PickleSerializer(), ttl=43200)  # 12 hours
+async def _download_local_image(url: str) -> str:
+    """Download the image from the URL passed."""
     hass = async_get_hass()
     session = aiohttp_client.async_get_clientsession(hass)
-    req = await session.get(url)
-    read = await req.content.read()
+    timeout = ClientTimeout(total=DOWNLOAD_IMAGE_TIMEOUT)
+    try:
+        req = await session.get(url, timeout=timeout)
+        read = await req.content.read()
+    except Exception:
+        msg = "Received exception when downloading image:"
+        logger.exception(msg)
     return f"data:image;base64,{base64.b64encode(read).decode('utf-8')}"
 
 
-async def get_user_info(hass: HomeAssistant, entity_id: str, username: str):
-    """Returns the user information for the given username."""
-    client = get_mass_client(hass, entity_id)
-    users = await client.auth.list_users()
-    LOGGER.debug(f"Client: {client}")
-    LOGGER.debug(f"Users: {users}")
-    return [user.to_dict() for user in users if user.username == username][0]
-
-def get_queue_info(hass: HomeAssistant, entity_id: str):
-    """Gets the info for a queue."""
-    """Gets the server and client info for a given player."""
-    client = get_mass_client(hass, entity_id)
-    state = hass.states.get(entity_id)
-    queue_id = state.attributes.get(ATTR_QUEUE_ID)
-    if not queue_id:
-        msg = f"Entity {entity_id} has no queue ID!"
+def ensure_queue_item_id(call: ServiceCall) -> str:
+    """Ensures the entity ID is present in the call and is a string."""
+    queue_item_id = call.data.get(ATTR_QUEUE_ITEM_ID)
+    if not queue_item_id:
+        msg = "No queue item ID received in service call!"
         raise ServiceValidationError(msg)
-    queue_info = client.player_queues.get(queue_id)
-    return {
-        "autoplay_enabled": queue_info.autoplay_enabled,
-        "crossfade_enabled": queue_info.crossfade_enabled,
-        "display_name": queue_info.display_name,
-        "ended": queue_info.ended,
-        "flow_mode": queue_info.flow_mode,
-        "playback_speed": queue_info.playback_speed,
-        "smart_fades_active": queue_info.smart_fades_active,
-        "smart_shuffle_active": queue_info.smart_shuffle_active,
-    }
+    if not isinstance(queue_item_id, str):
+        msg = f"Expected string for queue item ID, received {type(queue_item_id)}."
+        raise ServiceValidationError(msg)
+    return queue_item_id
 
-def get_entity_info(hass: HomeAssistant, entity_id: str):
-    """Gets the server and client info for a given player."""
-    client = get_mass_client(hass, entity_id)
+
+def ensure_config_entry_id(call: ServiceCall) -> str:
+    """Ensures the entity ID is present in the call and is a string."""
+    config_entry_id = call.data.get(ATTR_CONFIG_ENTRY_ID)
+    if not config_entry_id:
+        msg = "No config entry ID received in service call!"
+        raise ServiceValidationError(msg)
+    if not isinstance(config_entry_id, str):
+        msg = f"Expected string for config entry ID, received {type(config_entry_id)}."
+        raise ServiceValidationError(msg)
+    return config_entry_id
+
+
+def ensure_entity_id(call: ServiceCall) -> str:
+    """Ensures the entity ID is present in the call and is a string."""
+    entity_id = call.data.get(ATTR_PLAYER_ENTITY)
+    if not entity_id:
+        msg = "No entity ID received in service call!"
+        raise ServiceValidationError(msg)
+    if not isinstance(entity_id, str):
+        msg = f"Expected string for entity ID, received {type(entity_id)}."
+        raise ServiceValidationError(msg)
+    return entity_id
+
+
+def ensure_entity_exists(hass: HomeAssistant, entity_id: str) -> State:
+    """Ensures the entity exists."""
+    entity = hass.states.get(entity_id)
+    if not isinstance(entity, State):
+        msg = f"Could not find entity with entity ID {entity_id}!"
+        raise ServiceValidationError(msg)
+    return entity
+
+
+def ensure_uri(call: ServiceCall) -> str:
+    """Ensure URI was passed and was a string."""
+    uri = call.data.get(ATTR_URI)
+    if not uri:
+        msg = "No URI received in service call!"
+        raise ServiceValidationError(msg)
+    if not isinstance(uri, str):
+        msg = f"Expected string for URI, received {type(uri)}."
+        raise ServiceValidationError(msg)
+    return uri
+
+
+def find_control_entity(entries: list[RegistryEntry], translation_key: ControlEntityTranslationKeys) -> str | None:
+    """Finds the control entity for a device via the translation key."""
+    for entry in entries:
+        if entry.translation_key == translation_key:
+            return entry.entity_id
+    return None
+
+
+def get_control_entities(entity_id: str) -> PlayerControlEntities:
+    """Get the control entities for a player via its entity ID."""
+    hass = async_get_hass()
+    registry = er.async_get(hass)
+    entry = registry.async_get(entity_id)
+    if not entry:
+        return PlayerControlEntities()
+    device_id = entry.device_id
+    if not device_id:
+        return PlayerControlEntities()
+    entries = er.async_entries_for_device(registry, device_id=device_id)
+
+    return PlayerControlEntities(
+        favorite=find_control_entity(entries, ControlEntityTranslationKeys.FAVORITE),
+        crossfade=find_control_entity(entries, ControlEntityTranslationKeys.CROSSFADE),
+        autoplay=find_control_entity(entries, ControlEntityTranslationKeys.AUTOPLAY),
+        bass=find_control_entity(entries, ControlEntityTranslationKeys.BASS),
+        treble=find_control_entity(entries, ControlEntityTranslationKeys.TREBLE),
+        loudness=find_control_entity(entries, ControlEntityTranslationKeys.LOUDNESS),
+        night_mode=find_control_entity(entries, ControlEntityTranslationKeys.NIGHT_MODE),
+        speech_enhancement=find_control_entity(entries, ControlEntityTranslationKeys.SPEECH_ENHANCEMENT),
+    )
+
+
+def get_entity_info(hass: HomeAssistant, entity_id: str) -> EntityInfoResponse:
+    """Retrieve information on an entity."""
+    client = get_mass_client(entity_id)
     state = hass.states.get(entity_id)
+    if not state:
+        msg = f"Could not find any entities matching {entity_id}!"
+        raise ServiceValidationError(msg)
     device_registry = dr.async_get(hass)
     entity_registry = er.async_get(hass)
-    dev_id = entity_registry.async_get(entity_id).device_id
-    dev = device_registry.async_get(dev_id)
+    entity = entity_registry.async_get(entity_id)
+    assert entity
+    dev_id = entity.device_id
+    if not dev_id:
+        msg = f"Could not find device for entity {entity_id}!"
+        raise ServiceValidationError(msg)
+    dev = cast("DeviceEntry", device_registry.async_get(dev_id))
+    assert dev
     identifiers = dev.identifiers
-
     player_id = [_id[1] for _id in identifiers if _id[0] == "music_assistant"][0]
     player = client.players.get(player_id)
+
     if not player:
         msg = f"Entity {entity_id} is not available yet."
         raise ServiceValidationError(msg)
 
-    mass_entry_id = _get_mass_entity_config_entry_id(hass, entity_id)
-    mass_queue_id = get_mass_queue_entry(hass, entity_id).entry_id
+    mass_entry_id = get_music_assistant_config_entry_id_for_entity(entity_id)
+    mass_queue_entry = get_mass_queue_entry_for_entity(entity_id)
+    mass_queue_id = mass_queue_entry.entry_id
 
     queue_id = state.attributes.get(ATTR_QUEUE_ID)
 
-    server_url = client.server_info.base_url
+    server_info = client.server_info
+    if not server_info:
+        msg = "Could not get server info!"
+        raise ServiceValidationError(msg)
+    server_url = server_info.base_url
     ws_url = client.connection.ws_server_url
 
     config_url = dev.configuration_url
     manufacturer = dev.manufacturer
     model = dev.model
-
     available = player.available
     can_group_with = player.can_group_with
     ip_address = player.device_info.ip_address
@@ -366,38 +542,80 @@ def get_entity_info(hass: HomeAssistant, entity_id: str):
     provider = player.provider
     synced_to = player.synced_to
     player_type = player.type
+    server_connection = EntityInfoServerConnectionInformation(
+        url=server_url,
+        websocket=ws_url,
+    )
+    entries = EntityInfoEntriesInformation(
+        music_assistant=mass_entry_id,
+        mass_queue=mass_queue_id,
+    )
+    connection = EntityInfoConnectionInformation(
+        configuration_url=config_url,
+        url=ip_address,
+    )
+    return EntityInfoResponse(
+        available=available,
+        can_group_with=can_group_with,
+        connection=connection,
+        entries=entries,
+        features=features,
+        manufacturer=manufacturer,
+        model=model,
+        name=name,
+        player_id=player_id,
+        provider=provider,
+        queue_id=queue_id,
+        server=EntityInfoServerInformation(connection=server_connection),
+        synced_to=synced_to,
+        type=player_type,
+        control_entities=get_control_entities(entity_id),
+    )
 
-    return {
-        "available": available,
-        "can_group_with": can_group_with,
-        "connection": {
-            "configuration_url": config_url,
-            "url": ip_address,
-        },
-        "entries": {
-            "music_assistant": mass_entry_id,
-            "mass_queue": mass_queue_id,
-        },
-        "features": features,
-        "manufacturer": manufacturer,
-        "model": model,
-        "name": name,
-        "player_id": player_id,
-        "provider": provider,
-        "queue_id": queue_id,
-        "server": {
-            "connection": {
-                "url": server_url,
-                "websocket": ws_url,
-            },
-        },
-        "synced_to": synced_to,
-        "type": player_type,
-    }
+
+def get_queue_info(hass: HomeAssistant, entity_id: str) -> QueueInfoResponse | None:
+    """Return the information for a queue."""
+    client = get_mass_client(entity_id)
+    state = hass.states.get(entity_id)
+    if not state:
+        msg = f"Could not find any entities matching {entity_id}!"
+        raise ServiceValidationError(msg)
+    queue_id = state.attributes.get(ATTR_QUEUE_ID)
+    if not queue_id:
+        return None
+    queue_info = client.player_queues.get(queue_id)
+    if not queue_info:
+        return None
+    return QueueInfoResponse(
+        autoplay_enabled=queue_info.autoplay_enabled,
+        crossfade_enabled=queue_info.crossfade_enabled,
+        display_name=queue_info.display_name,
+        ended=queue_info.ended,
+        flow_mode=queue_info.flow_mode,
+        playback_speed=queue_info.playback_speed,
+        smart_fades_active=queue_info.smart_fades_active,
+        smart_shuffle_active=queue_info.smart_shuffle_active,
+    )
 
 
-def parse_uri(uri):
-    """Parse a URI and split to provider and item ID."""
-    provider = uri.split("://")[0]
-    item_id = uri.split("/")[-1]
-    return [provider, item_id]
+async def get_user_info(entity_id: str, username: str) -> User | None:
+    """Retrieve information for the given user."""
+    client = get_mass_client(entity_id)
+    users = await client.auth.list_users()
+    filtered = [user for user in users if user.username == username]
+    if filtered:
+        return filtered[0]
+    return None
+
+
+def get_image_proxy_url(
+    media_item: QueueItem | Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
+    config_entry_id: str,
+    token: str,
+) -> str | None:
+    """Get the proxy API URL for an image."""
+    uri = media_item.uri
+    if not uri:
+        return None
+    encoded_uri = urllib.parse.quote(uri, safe="")
+    return f"/api/mass_queue_proxy/image/{config_entry_id}/{encoded_uri}?token={token}"
