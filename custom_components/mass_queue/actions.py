@@ -233,6 +233,7 @@ class MassQueueActions:
         *,
         providers: list[str] | None,
         username: str | None = None,
+        image_size: str | ImageSize | None = None,
     ) -> list[RecommendationList]:
         """Get recommendations from the passed providers."""
         msg = f"Getting recommendations from providers {providers}"
@@ -251,7 +252,12 @@ class MassQueueActions:
             filtered_recommendations = recs
         result = []
         for rec in filtered_recommendations:
-            items = await self.get_recommendation_items(provider=rec.provider, item_id=rec.item_id, username=username)
+            items = await self.get_recommendation_items(
+                provider=rec.provider,
+                item_id=rec.item_id,
+                username=username,
+                image_size=image_size,
+            )
             image = (
                 await get_image(mass_client=self._client, image=rec.image, download_local=self._proxy_inaccessible)
                 if rec.image
@@ -277,6 +283,7 @@ class MassQueueActions:
         provider: str,
         item_id: str,
         username: str | None = None,
+        image_size: str | ImageSize | None = None,
     ) -> list[RecommendationItem]:
         """Retrieve the recommendation items."""
         msg = f"Getting recommendation items for provider {provider}, item ID {item_id}"
@@ -297,11 +304,13 @@ class MassQueueActions:
                 acceptable_images = [image for image in images or [] if image.type == ImageType.THUMB]
             else:
                 acceptable_images = None
+            image_size = ensure_image_size(image_size) if image_size else None
             image_url = (
                 await get_image(
                     mass_client=self._client,
                     image=acceptable_images[0],
                     download_local=self._proxy_inaccessible,
+                    size=image_size,
                 )
                 if acceptable_images
                 else None

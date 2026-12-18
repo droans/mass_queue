@@ -47,6 +47,7 @@ GET_RECOMMENDATIONS_SERVICE_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_PLAYER_ENTITY): str,
         vol.Optional(ATTR_PROVIDERS): [str],
+        vol.Optional(ATTR_IMAGE_SIZE): str,
     },
 )
 SERVICE_SCHEMA_PLAYER_ONLY = vol.Schema(

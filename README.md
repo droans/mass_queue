@@ -162,11 +162,12 @@ media_player.music_assistant_speaker:
 
 `mass_queue.get_recommendations`: Get recommendations from your music providers.
 
-| Parameter    | Type        | Required | Default | Description                                        |
-|--------------|-------------|----------|---------|----------------------------------------------------|
-| `entity`     | str         | Yes      | n/a     | Music Assistant player entity                      |
-| `providers`  | list of str | No       | n/a     | Limit recommendations to the specified provider(s) |
-| `username`   | str         | Yes      | n/a     | Music Assistant username to use for the request.   |
+| Parameter    | Type        | Required | Default | Description                                                                                                              |
+|--------------|-------------|----------|---------|--------------------------------------------------------------------------------------------------------------------------|
+| `entity`     | str         | Yes      | n/a     | Music Assistant player entity                                                                                            |
+| `providers`  | list of str | No       | n/a     | Limit recommendations to the specified provider(s)                                                                       |
+| `username`   | str         | Yes      | n/a     | Music Assistant username to use for the request.                                                                         |
+| `image_size` | str         | No       | default | Resize the media images to the selected value. Must be one of `default`, `80px`, `160px`, `256px`, `512px`, or `1024px`. |
 
 ---
 ### Albums

@@ -392,8 +392,9 @@ async def get_recommendations(call: ServiceCall) -> dict:
     entity_id = ensure_entity_id(call)
     username = call.data.get(ATTR_USERNAME)
     providers = call.data.get(ATTR_PROVIDERS)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     actions = get_actions_controller(entity_id=entity_id)
-    recommendations = await actions.get_recommendations(providers=providers, username=username)
+    recommendations = await actions.get_recommendations(providers=providers, username=username, image_size=image_size)
     dumped = [rec.model_dump() for rec in recommendations]
     return {"response": dumped}
 
