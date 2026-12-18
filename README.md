@@ -49,6 +49,7 @@ The response schemas for all new actions and WebSocket commands can be found at 
 | `offset`        | int  | No       | n/a                         | Location in queue to start where zero equals the first item in queue, not the current item. By default, will start with five items before actively playing item. |
 | `limit_before`  | int  | No       | 5                           | Number of items to pull before current active item in queue.                                                                                                     |
 | `limit_after`   | int  | No       | 100                         | Number of items to pull after current active item in queue.                                                                                                      |
+| `image_size`    | str  | No       | default                     | Resize the media images to the selected value. Must be one of `default`, `80px`, `160px`, `256px`, `512px`, or `1024px`.                                         |
 
 Example Output:
 ```yaml
@@ -161,11 +162,12 @@ media_player.music_assistant_speaker:
 
 `mass_queue.get_recommendations`: Get recommendations from your music providers.
 
-| Parameter    | Type        | Required | Default | Description                                        |
-|--------------|-------------|----------|---------|----------------------------------------------------|
-| `entity`     | str         | Yes      | n/a     | Music Assistant player entity                      |
-| `providers`  | list of str | No       | n/a     | Limit recommendations to the specified provider(s) |
-| `username`   | str         | Yes      | n/a     | Music Assistant username to use for the request.   |
+| Parameter    | Type        | Required | Default | Description                                                                                                              |
+|--------------|-------------|----------|---------|--------------------------------------------------------------------------------------------------------------------------|
+| `entity`     | str         | Yes      | n/a     | Music Assistant player entity                                                                                            |
+| `providers`  | list of str | No       | n/a     | Limit recommendations to the specified provider(s)                                                                       |
+| `username`   | str         | Yes      | n/a     | Music Assistant username to use for the request.                                                                         |
+| `image_size` | str         | No       | default | Resize the media images to the selected value. Must be one of `default`, `80px`, `160px`, `256px`, `512px`, or `1024px`. |
 
 ---
 ### Albums
@@ -179,11 +181,12 @@ media_player.music_assistant_speaker:
 
 `mass_queue.get_album_tracks`: Returns some or all tracks for the album given by the URI.
 
-| Parameter         | Type | Required | Default | Description                                              |
-|-------------------|------|----------|---------|----------------------------------------------------------|
-| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration              |
-| `uri`             | str  | Yes      | n/a     | The URI for the album                                    |
-| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.         |
+| Parameter         | Type | Required | Default | Description                                                                                                              |
+|-------------------|------|----------|---------|--------------------------------------------------------------------------------------------------------------------------|
+| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration                                                                              |
+| `uri`             | str  | Yes      | n/a     | The URI for the album                                                                                                    |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.                                                                         |
+| `image_size`      | str  | No       | default | Resize the media images to the selected value. Must be one of `default`, `80px`, `160px`, `256px`, `512px`, or `1024px`. |
 
 ---
 ### Artists
@@ -200,11 +203,12 @@ media_player.music_assistant_speaker:
 **NOTE**: As of recent, Music Assistant has been returning an empty list unless the URI points to the library and represents an artist with cached entries.
 Consider using `mass_queue.get_artist_top_tracks` instead.
 
-| Parameter         | Type | Required | Default | Description                                              |
-|-------------------|------|----------|---------|----------------------------------------------------------|
-| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration              |
-| `uri`             | str  | Yes      | n/a     | The URI for the artist                                   |
-| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.         |
+| Parameter         | Type | Required | Default | Description                                                                                                              |
+|-------------------|------|----------|---------|--------------------------------------------------------------------------------------------------------------------------|
+| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration                                                                              |
+| `uri`             | str  | Yes      | n/a     | The URI for the artist                                                                                                   |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.                                                                         |
+| `image_size`      | str  | No       | default | Resize the media images to the selected value. Must be one of `default`, `80px`, `160px`, `256px`, `512px`, or `1024px`. |
 
 `mass_queue.get_artist_albums`: Returns the albums for the artist given by the URI.
 
@@ -216,10 +220,11 @@ Consider using `mass_queue.get_artist_top_tracks` instead.
 
 `mass_queue.get_artist_top_tracks`: Returns the top tracks for the artist given by the URI.
 
-| Parameter         | Type | Required | Default | Description                                              |
-|-------------------|------|----------|---------|----------------------------------------------------------|
-| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration              |
-| `uri`             | str  | Yes      | n/a     | The URI for the artist                                   |
+| Parameter         | Type | Required | Default | Description                                                                                                              |
+|-------------------|------|----------|---------|--------------------------------------------------------------------------------------------------------------------------|
+| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration                                                                              |
+| `uri`             | str  | Yes      | n/a     | The URI for the artist                                                                                                   |
+| `image_size`      | str  | No       | default | Resize the media images to the selected value. Must be one of `default`, `80px`, `160px`, `256px`, `512px`, or `1024px`. |
 
 `mass_queue.get_artist_top_albums`: Returns the top albums for the artist given by the URI.
 
@@ -247,11 +252,12 @@ Consider using `mass_queue.get_artist_top_tracks` instead.
 
 `mass_queue.get_playlist_tracks`: Returns some or all tracks for the playlist given by the URI.
 
-| Parameter         | Type | Required | Default | Description                                              |
-|-------------------|------|----------|---------|----------------------------------------------------------|
-| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration              |
-| `uri`             | str  | Yes      | n/a     | The URI for the playlist                                 |
-| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.         |
+| Parameter         | Type | Required | Default | Description                                                                                                              |
+|-------------------|------|----------|---------|--------------------------------------------------------------------------------------------------------------------------|
+| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration                                                                              |
+| `uri`             | str  | Yes      | n/a     | The URI for the playlist                                                                                                 |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.                                                                         |
+| `image_size`      | str  | No       | default | Resize the media images to the selected value. Must be one of `default`, `80px`, `160px`, `256px`, `512px`, or `1024px`. |
 
 `mass_queue.remove_playlist_tracks`: Removes one or more tracks from a playlist based on their position. **IMPORTANT: SEE WARNING BELOW**
 
@@ -272,11 +278,12 @@ Consider using `mass_queue.get_artist_top_tracks` instead.
 
 `mass_queue.get_dynamic_playlist_tracks`: Returns some or all tracks for the dynamic playlist for the media item given by the URI.
 
-| Parameter         | Type | Required | Default | Description                                          |
-|-------------------|------|----------|---------|------------------------------------------------------|
-| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration          |
-| `uri`             | str  | Yes      | n/a     | The URI for media item used for the dynamic playlist |
-| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.     |
+| Parameter         | Type | Required | Default | Description                                                                                                              |
+|-------------------|------|----------|---------|--------------------------------------------------------------------------------------------------------------------------|
+| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration                                                                              |
+| `uri`             | str  | Yes      | n/a     | The URI for media item used for the dynamic playlist                                                                     |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.                                                                         |
+| `image_size`      | str  | No       | default | Resize the media images to the selected value. Must be one of `default`, `80px`, `160px`, `256px`, `512px`, or `1024px`. |
 
 ### ⚠️WARNING: mass_queue.remove_playlist_tracks is bad for your health.⚠️
 
@@ -299,21 +306,24 @@ You must be **VERY** careful if you are using this action. You should **NOT** re
 
 `mass_queue.get_podcast_episodes`: Returns some or all episodes for the podcast given by the URI.
 
-| Parameter         | Type | Required | Default | Description                                              |
-|-------------------|------|----------|---------|----------------------------------------------------------|
-| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration              |
-| `uri`             | str  | Yes      | n/a     | The URI for the podcast                                  |
-| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.         |
+| Parameter         | Type | Required | Default | Description                                                                                                              |
+|-------------------|------|----------|---------|--------------------------------------------------------------------------------------------------------------------------|
+| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration                                                                              |
+| `uri`             | str  | Yes      | n/a     | The URI for the podcast                                                                                                  |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.                                                                         |
+| `image_size`      | str  | No       | default | Resize the media images to the selected value. Must be one of `default`, `80px`, `160px`, `256px`, `512px`, or `1024px`. |
 
 </details>
 
 ### Tracks
 `mass_queue.get_similar_tracks`: Returns tracks similar to the track URI passed
 
-| Parameter         | Type | Required | Default | Description                                              |
-|-------------------|------|----------|---------|----------------------------------------------------------|
-| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration              |
-| `uri`             | str  | Yes      | n/a     | The URI for the track                                    |
+| Parameter         | Type | Required | Default | Description                                                                                                              |
+|-------------------|------|----------|---------|--------------------------------------------------------------------------------------------------------------------------|
+| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration                                                                              |
+| `uri`             | str  | Yes      | n/a     | The URI for the track                                                                                                    |
+| `image_size`      | str  | No       | default | Resize the media images to the selected value. Must be one of `default`, `80px`, `160px`, `256px`, `512px`, or `1024px`. |
+
 
 
 ## New Websocket Commands:

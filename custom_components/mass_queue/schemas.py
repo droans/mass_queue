@@ -10,6 +10,7 @@ from .const import (
     ATTR_DURATION,
     ATTR_ENABLED,
     ATTR_FAVORITE,
+    ATTR_IMAGE_SIZE,
     ATTR_LIMIT,
     ATTR_LIMIT_AFTER,
     ATTR_LIMIT_BEFORE,
@@ -46,6 +47,7 @@ GET_RECOMMENDATIONS_SERVICE_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_PLAYER_ENTITY): str,
         vol.Optional(ATTR_PROVIDERS): [str],
+        vol.Optional(ATTR_IMAGE_SIZE): str,
     },
 )
 SERVICE_SCHEMA_PLAYER_ONLY = vol.Schema(
@@ -57,6 +59,14 @@ SERVICE_SCHEMA_URI_WITH_CONFIG = vol.Schema(
     {
         vol.Required(ATTR_CONFIG_ENTRY_ID): str,
         vol.Required(ATTR_URI): str,
+    },
+)
+
+SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE = vol.Schema(
+    {
+        vol.Required(ATTR_CONFIG_ENTRY_ID): str,
+        vol.Required(ATTR_URI): str,
+        vol.Optional(ATTR_IMAGE_SIZE): str,
     },
 )
 
@@ -111,6 +121,7 @@ QUEUE_ITEMS_SERVICE_SCHEMA = vol.Schema(
         vol.Optional(ATTR_LIMIT): int,
         vol.Optional(ATTR_LIMIT_BEFORE): int,
         vol.Optional(ATTR_LIMIT_AFTER): int,
+        vol.Optional(ATTR_IMAGE_SIZE): str,
     },
 )
 SERVICE_SCHEMA_PLAYER_QUEUE_ITEM = vol.Schema(

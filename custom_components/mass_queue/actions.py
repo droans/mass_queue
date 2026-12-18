@@ -21,6 +21,7 @@ from .const import (
     DEFAULT_QUEUE_ITEMS_LIMIT,
     DEFAULT_QUEUE_ITEMS_OFFSET,
     DYNAMIC_PLAYLIST_PROVIDER_ID,
+    ImageSize,
 )
 from .controller import MassQueueController
 from .models.mass_queue import MediaURI, generate_media_uri
@@ -30,10 +31,12 @@ from .models.media_item import (
 )
 from .utils import (
     ensure_entity_exists,
+    ensure_image_size,
     get_image,
     process_playlist_items,
     process_podcast_episodes,
     process_track_items,
+    resize_queue_images,
 )
 
 if TYPE_CHECKING:
@@ -96,14 +99,15 @@ class MassQueueActions:
             raise ServiceValidationError(msg)
         return queue_id
 
-    def get_queue_items(
+    async def get_queue_items(
         self,
         *,
-        limit: int | None,
-        offset: int | None,
-        limit_before: int | None,
-        limit_after: int | None,
         entity_id: str,
+        limit: int | None = None,
+        offset: int | None = None,
+        limit_before: int | None = None,
+        limit_after: int | None = None,
+        image_size: str | ImageSize | None = None,
     ) -> list[QueueItemRecord]:
         """Retrieve the items in a single queue."""
         msg = f"Getting queue items for entity {entity_id} with params: Limit: {limit}, Offset: {offset}, Limit before: {limit_before}, Limit After {limit_after}"
@@ -140,7 +144,11 @@ class MassQueueActions:
         logger.debug(msg)
         msg = f"Total processed queue items: {len(queue.processed_queue_items) if queue.processed_queue_items else 'No queue found!'}"
         logger.debug(msg)
-        return queue.processed_queue_items[offset : offset + limit]
+        queue_items = queue.processed_queue_items[offset : offset + limit]
+        if image_size:
+            size = ensure_image_size(image_size)
+            return await resize_queue_images(mass_client=self._client, queue_items=queue_items, image_size=size)
+        return queue_items
 
     async def remove_queue_item(self, *, entity_id: str, queue_item_id: str, username: str | None = None) -> None:
         """Remove selected item from the queue."""
@@ -225,6 +233,7 @@ class MassQueueActions:
         *,
         providers: list[str] | None,
         username: str | None = None,
+        image_size: str | ImageSize | None = None,
     ) -> list[RecommendationList]:
         """Get recommendations from the passed providers."""
         msg = f"Getting recommendations from providers {providers}"
@@ -243,7 +252,12 @@ class MassQueueActions:
             filtered_recommendations = recs
         result = []
         for rec in filtered_recommendations:
-            items = await self.get_recommendation_items(provider=rec.provider, item_id=rec.item_id, username=username)
+            items = await self.get_recommendation_items(
+                provider=rec.provider,
+                item_id=rec.item_id,
+                username=username,
+                image_size=image_size,
+            )
             image = (
                 await get_image(mass_client=self._client, image=rec.image, download_local=self._proxy_inaccessible)
                 if rec.image
@@ -269,6 +283,7 @@ class MassQueueActions:
         provider: str,
         item_id: str,
         username: str | None = None,
+        image_size: str | ImageSize | None = None,
     ) -> list[RecommendationItem]:
         """Retrieve the recommendation items."""
         msg = f"Getting recommendation items for provider {provider}, item ID {item_id}"
@@ -289,11 +304,13 @@ class MassQueueActions:
                 acceptable_images = [image for image in images or [] if image.type == ImageType.THUMB]
             else:
                 acceptable_images = None
+            image_size = ensure_image_size(image_size) if image_size else None
             image_url = (
                 await get_image(
                     mass_client=self._client,
                     image=acceptable_images[0],
                     download_local=self._proxy_inaccessible,
+                    size=image_size,
                 )
                 if acceptable_images
                 else None
@@ -329,7 +346,13 @@ class MassQueueActions:
         player_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
         await self._client.players.group_volume(player_id=player_id, volume_level=volume_level)
 
-    async def get_playlist_tracks(self, *, playlist_uri: str, username: str | None = None) -> list[PlaylistItem]:
+    async def get_playlist_tracks(
+        self,
+        *,
+        playlist_uri: str,
+        username: str | None = None,
+        image_size: str | ImageSize | None = None,
+    ) -> list[PlaylistItem]:
         """Get the tracks in a playlist."""
         msg = f"Getting playlist tracks for URI {playlist_uri}"
         logger.debug(msg)
@@ -343,15 +366,23 @@ class MassQueueActions:
             provider_instance_id_or_domain=provider,
             user=username,
         )
+        image_size = ensure_image_size(image_size) if image_size else None
         return process_playlist_items(
             mass_client=self._client,
             track_items=resp,
             config_entry_id=self._config_entry.entry_id,
             token=self._config_entry.runtime_data.token,
             proxy_inaccessible=self._proxy_inaccessible,
+            image_size=image_size,
         )
 
-    async def get_album_tracks(self, *, album_uri: str, username: str | None = None) -> list[TrackItem]:
+    async def get_album_tracks(
+        self,
+        *,
+        album_uri: str,
+        username: str | None = None,
+        image_size: str | ImageSize | None = None,
+    ) -> list[TrackItem]:
         """Get the tracks on an album."""
         msg = f"Getting album tracks for URI {album_uri}"
         logger.debug(msg)
@@ -365,15 +396,23 @@ class MassQueueActions:
             provider_instance_id_or_domain=provider,
             user=username,
         )
+        image_size = ensure_image_size(image_size) if image_size else None
         return process_track_items(
             mass_client=self._client,
             track_items=resp,
             config_entry_id=self._config_entry.entry_id,
             token=self._config_entry.runtime_data.token,
             proxy_inaccessible=self._proxy_inaccessible,
+            image_size=image_size,
         )
 
-    async def get_artist_tracks(self, *, artist_uri: str, username: str | None = None) -> list[TrackItem]:
+    async def get_artist_tracks(
+        self,
+        *,
+        artist_uri: str,
+        username: str | None = None,
+        image_size: str | ImageSize | None = None,
+    ) -> list[TrackItem]:
         """Get the tracks for an artist."""
         msg = f"Getting tracks for artist URI {artist_uri}"
         logger.debug(msg)
@@ -387,15 +426,23 @@ class MassQueueActions:
             provider_instance_id_or_domain=provider,
             user=username,
         )
+        image_size = ensure_image_size(image_size) if image_size else None
         return process_track_items(
             mass_client=self._client,
             track_items=resp,
             config_entry_id=self._config_entry.entry_id,
             token=self._config_entry.runtime_data.token,
             proxy_inaccessible=self._proxy_inaccessible,
+            image_size=image_size,
         )
 
-    async def get_podcast_episodes(self, *, podcast_uri: str, username: str | None = None) -> list[PodcastEpisodeItem]:
+    async def get_podcast_episodes(
+        self,
+        *,
+        podcast_uri: str,
+        username: str | None = None,
+        image_size: str | ImageSize | None = None,
+    ) -> list[PodcastEpisodeItem]:
         """Retrieve episodes for a podcast."""
         msg = f"Getting episodes for podcast URI {podcast_uri}"
         logger.debug(msg)
@@ -409,12 +456,14 @@ class MassQueueActions:
             provider_instance_id_or_domain=provider,
             user=username,
         )
+        image_size = ensure_image_size(image_size) if image_size else None
         return process_podcast_episodes(
             mass_client=self._client,
             podcast_episodes=resp,
             config_entry_id=self._config_entry.entry_id,
             token=self._config_entry.runtime_data.token,
             proxy_inaccessible=self._proxy_inaccessible,
+            image_size=image_size,
         )
 
     async def get_album(self, *, album_uri: str, username: str | None = None) -> Album:
@@ -497,7 +546,7 @@ class MassQueueActions:
             )
             return [Artist.from_dict(artist) for artist in data]
 
-    async def get_similar_tracks(self, *, track_uri: str) -> list[TrackItem]:
+    async def get_similar_tracks(self, *, track_uri: str, image_size: str | ImageSize | None = None) -> list[TrackItem]:
         """Retrieve similar tracks."""
         msg = f"Finding similar tracks to {track_uri}"
         logger.debug(msg)
@@ -516,12 +565,14 @@ class MassQueueActions:
                 provider_instance_id_or_domain=provider,
             )
             data = [Track.from_dict(track) for track in resp]
+        image_size = ensure_image_size(image_size) if image_size else None
         return process_track_items(
             mass_client=self._client,
             track_items=data,
             config_entry_id=self._config_entry.entry_id,
             token=self._config_entry.runtime_data.token,
             proxy_inaccessible=self._proxy_inaccessible,
+            image_size=image_size,
         )
 
     async def remove_playlist_tracks(
@@ -560,7 +611,12 @@ class MassQueueActions:
                 user=username,
             )
 
-    async def get_artist_top_tracks(self, *, artist_uri: str) -> list[TrackItem]:
+    async def get_artist_top_tracks(
+        self,
+        *,
+        artist_uri: str,
+        image_size: str | ImageSize | None = None,
+    ) -> list[TrackItem]:
         """Retrieve the top tracks for an artist."""
         msg = f"Getting top tracks for artist URI {artist_uri}"
         logger.debug(msg)
@@ -579,12 +635,14 @@ class MassQueueActions:
                 provider_instance_id_or_domain=provider,
             )
             data = [Track.from_dict(item) for item in resp]
+        image_size = ensure_image_size(image_size) if image_size else None
         return process_track_items(
             mass_client=self._client,
             track_items=data,
             config_entry_id=self._config_entry.entry_id,
             token=self._config_entry.runtime_data.token,
             proxy_inaccessible=self._proxy_inaccessible,
+            image_size=image_size,
         )
 
     async def get_artist_top_albums(self, *, artist_uri: str) -> list[Album]:
@@ -626,19 +684,26 @@ class MassQueueActions:
             user=username,
         )
 
-    async def get_dynamic_playlist_tracks(self, uri: str, username: str | None = None) -> list[TrackItem]:
+    async def get_dynamic_playlist_tracks(
+        self,
+        uri: str,
+        username: str | None = None,
+        image_size: str | ImageSize | None = None,
+    ) -> list[TrackItem]:
         """Retrieve the tracks for a dynamic playlist based on the URI passed."""
         resp = await self._client.music.get_playlist_tracks(
             item_id=uri,
             provider_instance_id_or_domain=DYNAMIC_PLAYLIST_PROVIDER_ID,
             user=username,
         )
+        image_size = ensure_image_size(image_size) if image_size else None
         return process_track_items(
             mass_client=self._client,
             track_items=resp,
             config_entry_id=self._config_entry.entry_id,
             token=self._config_entry.runtime_data.token,
             proxy_inaccessible=self._proxy_inaccessible,
+            image_size=image_size,
         )
 
     @overload

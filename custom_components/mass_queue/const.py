@@ -116,7 +116,7 @@ DYNAMIC_PLAYLIST_PROVIDER_ID = "radio_playlist"
 
 DEFAULT_QUEUE_ITEMS_LIMIT = 500
 DEFAULT_QUEUE_ITEMS_OFFSET = -5
-
+OPTION_DEFAULT_IMAGE_SIZE = "default"
 MUSIC_ASSISTANT_SOURCE = "Music Assistant Queue"
 
 DOWNLOAD_IMAGE_TIMEOUT = 15
@@ -137,3 +137,15 @@ class ControlEntityTranslationKeys(StrEnum):
 
 ImageSize = Literal[0, 80, 160, 256, 512, 1024]
 image_sizes = list(typing.get_args(ImageSize))
+ImageSizeString = Literal["default", "80px", "160px", "256px", "512px", "1024px"]
+image_size_strings = list(typing.get_args(ImageSizeString))
+
+
+IMAGE_SIZES_PX: dict[ImageSizeString, ImageSize] = {
+    OPTION_DEFAULT_IMAGE_SIZE: 0,
+    "80px": 80,
+    "160px": 160,
+    "256px": 256,
+    "512px": 512,
+    "1024px": 1024,
+}

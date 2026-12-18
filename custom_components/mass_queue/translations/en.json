@@ -70,6 +70,10 @@
         "entity": {
           "name": "Entity",
           "description": "Music Assistant Media Player Entity."
+        },
+        "image_size": {
+          "name": "Image Size",
+          "description": "Size of images to return. If unset (or set to Zero), will return full-sized images."
         }
       }
     },
@@ -206,6 +210,10 @@
         "username": {
           "name": "Username",
           "description": "Music Assistant username used for this request."
+        },
+        "image_size": {
+          "name": "Image Size",
+          "description": "Size of images to return. If unset (or set to Zero), will return full-sized images."
         }
       }
     },
@@ -262,6 +270,10 @@
         "username": {
           "name": "Username",
           "description": "Music Assistant username used for this request."
+        },
+        "image_size": {
+          "name": "Image Size",
+          "description": "Size of images to return. If unset (or set to Zero), will return full-sized images."
         }
       }
     },
@@ -280,6 +292,10 @@
         "username": {
           "name": "Username",
           "description": "Music Assistant username used for this request."
+        },
+        "image_size": {
+          "name": "Image Size",
+          "description": "Size of images to return. If unset (or set to Zero), will return full-sized images."
         }
       }
     },
@@ -298,6 +314,10 @@
         "username": {
           "name": "Username",
           "description": "Music Assistant username used for this request."
+        },
+        "image_size": {
+          "name": "Image Size",
+          "description": "Size of images to return. If unset (or set to Zero), will return full-sized images."
         }
       }
     },
@@ -330,6 +350,10 @@
         "uri": {
           "name": "Artist URI",
           "description": "URI for the artist."
+        },
+        "image_size": {
+          "name": "Image Size",
+          "description": "Size of images to return. If unset (or set to Zero), will return full-sized images."
         }
       }
     },
@@ -362,6 +386,10 @@
         "username": {
           "name": "Username",
           "description": "Music Assistant username used for this request."
+        },
+        "image_size": {
+          "name": "Image Size",
+          "description": "Size of images to return. If unset (or set to Zero), will return full-sized images."
         }
       }
     },
@@ -462,6 +490,10 @@
         "uri": {
           "name": "Track URI",
           "description": "URI for the track."
+        },
+        "image_size": {
+          "name": "Image Size",
+          "description": "Size of images to return. If unset (or set to Zero), will return full-sized images."
         }
       }
     },
@@ -498,6 +530,10 @@
         "username": {
           "name": "Username",
           "description": "Music Assistant username used for this request."
+        },
+        "image_size": {
+          "name": "Image Size",
+          "description": "Size of images to return. If unset (or set to Zero), will return full-sized images."
         }
       }
     },

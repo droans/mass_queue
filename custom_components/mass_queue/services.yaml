@@ -51,6 +51,25 @@ get_queue_items:
         entity:
           domain: media_player
           integration: music_assistant
+    image_size:
+      name: Image Size
+      description: Size of images to return. If unset (or set to Zero), will return full-sized images.
+      required: false
+      selector:
+        select:
+          options:
+            - label: 'Default'
+              value: default
+            - label: '80px x 80px'
+              value: 80px
+            - label: '160px x 160px'
+              value: 160px
+            - label: '256px x 256px'
+              value: 256px
+            - label: '512px x 512px'
+              value: 512px
+            - label: '1024px x 1024px'
+              value: 1024px
 
 remove_queue_item:
   fields:
@@ -246,6 +265,25 @@ get_recommendations:
       example: "john"
       selector:
         text:
+    image_size:
+      name: Image Size
+      description: Size of images to return. If unset (or set to Zero), will return full-sized images.
+      required: false
+      selector:
+        select:
+          options:
+            - label: 'Default'
+              value: default
+            - label: '80px x 80px'
+              value: 80px
+            - label: '160px x 160px'
+              value: 160px
+            - label: '256px x 256px'
+              value: 256px
+            - label: '512px x 512px'
+              value: 512px
+            - label: '1024px x 1024px'
+              value: 1024px
 
 get_group_volume:
   fields:
@@ -317,6 +355,25 @@ get_playlist_tracks:
       example: "john"
       selector:
         text:
+    image_size:
+      name: Image Size
+      description: Size of images to return. If unset (or set to Zero), will return full-sized images.
+      required: false
+      selector:
+        select:
+          options:
+            - label: 'Default'
+              value: default
+            - label: '80px x 80px'
+              value: 80px
+            - label: '160px x 160px'
+              value: 160px
+            - label: '256px x 256px'
+              value: 256px
+            - label: '512px x 512px'
+              value: 512px
+            - label: '1024px x 1024px'
+              value: 1024px
 
 get_album_tracks:
   fields:
@@ -339,6 +396,25 @@ get_album_tracks:
       example: "john"
       selector:
         text:
+    image_size:
+      name: Image Size
+      description: Size of images to return. If unset (or set to Zero), will return full-sized images.
+      required: false
+      selector:
+        select:
+          options:
+            - label: 'Default'
+              value: default
+            - label: '80px x 80px'
+              value: 80px
+            - label: '160px x 160px'
+              value: 160px
+            - label: '256px x 256px'
+              value: 256px
+            - label: '512px x 512px'
+              value: 512px
+            - label: '1024px x 1024px'
+              value: 1024px
 
 get_artist_tracks:
   fields:
@@ -361,6 +437,25 @@ get_artist_tracks:
       example: "john"
       selector:
         text:
+    image_size:
+      name: Image Size
+      description: Size of images to return. If unset (or set to Zero), will return full-sized images.
+      required: false
+      selector:
+        select:
+          options:
+            - label: 'Default'
+              value: default
+            - label: '80px x 80px'
+              value: 80px
+            - label: '160px x 160px'
+              value: 160px
+            - label: '256px x 256px'
+              value: 256px
+            - label: '512px x 512px'
+              value: 512px
+            - label: '1024px x 1024px'
+              value: 1024px
 
 get_artist_top_tracks:
   fields:
@@ -377,6 +472,25 @@ get_artist_top_tracks:
         text:
       example: "library://artist/12"
       required: true
+    image_size:
+      name: Image Size
+      description: Size of images to return. If unset (or set to Zero), will return full-sized images.
+      required: false
+      selector:
+        select:
+          options:
+            - label: 'Default'
+              value: default
+            - label: '80px x 80px'
+              value: 80px
+            - label: '160px x 160px'
+              value: 160px
+            - label: '256px x 256px'
+              value: 256px
+            - label: '512px x 512px'
+              value: 512px
+            - label: '1024px x 1024px'
+              value: 1024px
 
 get_artist_top_albums:
   fields:
@@ -437,6 +551,25 @@ get_podcast_episodes:
       example: "john"
       selector:
         text:
+    image_size:
+      name: Image Size
+      description: Size of images to return. If unset (or set to Zero), will return full-sized images.
+      required: false
+      selector:
+        select:
+          options:
+            - label: 'Default'
+              value: default
+            - label: '80px x 80px'
+              value: 80px
+            - label: '160px x 160px'
+              value: 160px
+            - label: '256px x 256px'
+              value: 256px
+            - label: '512px x 512px'
+              value: 512px
+            - label: '1024px x 1024px'
+              value: 1024px
 
 get_album:
   fields:
@@ -541,6 +674,25 @@ get_similar_tracks:
         text:
       example: "library://track/12"
       required: true
+    image_size:
+      name: Image Size
+      description: Size of images to return. If unset (or set to Zero), will return full-sized images.
+      required: false
+      selector:
+        select:
+          options:
+            - label: 'Default'
+              value: default
+            - label: '80px x 80px'
+              value: 80px
+            - label: '160px x 160px'
+              value: 160px
+            - label: '256px x 256px'
+              value: 256px
+            - label: '512px x 512px'
+              value: 512px
+            - label: '1024px x 1024px'
+              value: 1024px
 
 get_similar_artists:
   fields:
@@ -625,3 +777,22 @@ get_dynamic_playlist_tracks:
       example: "john"
       selector:
         text:
+    image_size:
+      name: Image Size
+      description: Size of images to return. If unset (or set to Zero), will return full-sized images.
+      required: false
+      selector:
+        select:
+          options:
+            - label: 'Default'
+              value: default
+            - label: '80px x 80px'
+              value: 80px
+            - label: '160px x 160px'
+              value: 160px
+            - label: '256px x 256px'
+              value: 256px
+            - label: '512px x 512px'
+              value: 512px
+            - label: '1024px x 1024px'
+              value: 1024px

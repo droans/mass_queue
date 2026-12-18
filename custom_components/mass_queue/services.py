@@ -8,6 +8,7 @@ from homeassistant.exceptions import ServiceValidationError
 from .const import (
     ATTR_COMMAND,
     ATTR_DATA,
+    ATTR_IMAGE_SIZE,
     ATTR_LIMIT,
     ATTR_LIMIT_AFTER,
     ATTR_LIMIT_BEFORE,
@@ -60,6 +61,7 @@ from .schemas import (
     SERVICE_SCHEMA_PLAYER_ONLY,
     SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
     SERVICE_SCHEMA_URI_WITH_CONFIG,
+    SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
     SET_GROUP_VOLUME_SERVICE_SCHEMA,
 )
 from .utils import ensure_config_entry_id, ensure_entity_id, ensure_queue_item_id, ensure_uri, get_actions_controller
@@ -160,28 +162,28 @@ def register_actions(hass) -> None:
         DOMAIN,
         SERVICE_GET_PLAYLIST_TRACKS,
         get_playlist_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_ALBUM_TRACKS,
         get_album_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_ARTIST_TRACKS,
         get_artist_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_PODCAST_EPISODES,
         get_podcast_episodes,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
@@ -216,7 +218,7 @@ def register_actions(hass) -> None:
         DOMAIN,
         SERVICE_GET_SIMILAR_TRACKS,
         get_similar_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
@@ -244,7 +246,7 @@ def register_actions(hass) -> None:
         DOMAIN,
         SERVICE_GET_ARTIST_TOP_TRACKS,
         get_artist_top_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
@@ -272,7 +274,7 @@ def register_actions(hass) -> None:
         DOMAIN,
         SERVICE_GET_DYNAMIC_PLAYLIST_TRACKS,
         get_dynamic_playlist_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
         supports_response=SupportsResponse.ONLY,
     )
 
@@ -300,19 +302,22 @@ async def get_queue_items(call: ServiceCall) -> dict:
     offset = call.data.get(ATTR_OFFSET, DEFAULT_QUEUE_ITEMS_OFFSET)
     limit_before = call.data.get(ATTR_LIMIT_BEFORE, 0)
     limit_after = call.data.get(ATTR_LIMIT_AFTER, 0)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     msg = f"Got request to get queue items for entity {entity_id}"
     logger.debug(msg)
     msg = f"Limit: {limit}, Offset: {offset}, Limit before: {limit_before}, Limit After {limit_after}"
+    if image_size:
+        msg += f", Image Sizes: {image_size}"
     logger.debug(msg)
-
     assert entity_id
     actions = get_actions_controller(entity_id=entity_id)
-    queue_items = actions.get_queue_items(
+    queue_items = await actions.get_queue_items(
         limit=limit,
         offset=offset,
         limit_before=limit_before,
         limit_after=limit_after,
         entity_id=entity_id,
+        image_size=image_size,
     )
     msg = f"Got queue items: {len(queue_items)}"
     dumped = [item.model_dump() for item in queue_items]
@@ -388,8 +393,9 @@ async def get_recommendations(call: ServiceCall) -> dict:
     entity_id = ensure_entity_id(call)
     username = call.data.get(ATTR_USERNAME)
     providers = call.data.get(ATTR_PROVIDERS)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     actions = get_actions_controller(entity_id=entity_id)
-    recommendations = await actions.get_recommendations(providers=providers, username=username)
+    recommendations = await actions.get_recommendations(providers=providers, username=username, image_size=image_size)
     dumped = [rec.model_dump() for rec in recommendations]
     return {"response": dumped}
 
@@ -417,9 +423,10 @@ async def get_playlist_tracks(call: ServiceCall) -> dict:
     """Retrieve the tracks from a playlist."""
     config_entry_id = ensure_config_entry_id(call)
     username = call.data.get(ATTR_USERNAME)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_playlist_tracks(playlist_uri=uri, username=username)
+    result = await actions.get_playlist_tracks(playlist_uri=uri, username=username, image_size=image_size)
     dumped = [track.model_dump() for track in result]
     return {"tracks": dumped}
 
@@ -428,9 +435,10 @@ async def get_album_tracks(call: ServiceCall) -> dict:
     """Retrieve the tracks on an album."""
     config_entry_id = ensure_config_entry_id(call)
     username = call.data.get(ATTR_USERNAME)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_album_tracks(album_uri=uri, username=username)
+    result = await actions.get_album_tracks(album_uri=uri, username=username, image_size=image_size)
     dumped = [track.model_dump() for track in result]
     return {"tracks": dumped}
 
@@ -439,9 +447,10 @@ async def get_artist_tracks(call: ServiceCall) -> dict:
     """Retrieve the tracks for an artist."""
     config_entry_id = ensure_config_entry_id(call)
     username = call.data.get(ATTR_USERNAME)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_artist_tracks(artist_uri=uri, username=username)
+    result = await actions.get_artist_tracks(artist_uri=uri, username=username, image_size=image_size)
     dumped = [track.model_dump() for track in result]
     return {"tracks": dumped}
 
@@ -450,9 +459,10 @@ async def get_podcast_episodes(call: ServiceCall) -> dict:
     """Retrieve episodes for a podcast."""
     config_entry_id = ensure_config_entry_id(call)
     username = call.data.get(ATTR_USERNAME)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_podcast_episodes(podcast_uri=uri, username=username)
+    result = await actions.get_podcast_episodes(podcast_uri=uri, username=username, image_size=image_size)
     dumped = [track.model_dump() for track in result]
     return {"episodes": dumped}
 
@@ -512,9 +522,10 @@ async def get_similar_artists(call: ServiceCall) -> dict:
 async def get_similar_tracks(call: ServiceCall) -> dict:
     """Retrieve similar tracks."""
     config_entry_id = ensure_config_entry_id(call)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    tracks = await actions.get_similar_tracks(track_uri=uri)
+    tracks = await actions.get_similar_tracks(track_uri=uri, image_size=image_size)
     dumped = [track.model_dump() for track in tracks]
     return {
         "tracks": dumped,
@@ -544,9 +555,10 @@ async def remove_playlist_tracks(call: ServiceCall) -> None:
 async def get_artist_top_tracks(call) -> dict:
     """Retrieve the top tracks for an artist."""
     config_entry_id = ensure_config_entry_id(call)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_artist_top_tracks(artist_uri=uri)
+    result = await actions.get_artist_top_tracks(artist_uri=uri, image_size=image_size)
     dumped = [track.model_dump() for track in result]
     return {"tracks": dumped}
 
@@ -586,9 +598,10 @@ async def get_dynamic_playlist_tracks(call) -> dict:
     """Retrieve the albums for an artist."""
     config_entry_id = ensure_config_entry_id(call)
     username = call.data.get(ATTR_USERNAME)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_dynamic_playlist_tracks(uri=uri, username=username)
+    result = await actions.get_dynamic_playlist_tracks(uri=uri, username=username, image_size=image_size)
     dumped = [track.model_dump() for track in result]
     return {"tracks": dumped}
 
