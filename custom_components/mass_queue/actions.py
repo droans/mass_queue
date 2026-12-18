@@ -684,19 +684,26 @@ class MassQueueActions:
             user=username,
         )
 
-    async def get_dynamic_playlist_tracks(self, uri: str, username: str | None = None) -> list[TrackItem]:
+    async def get_dynamic_playlist_tracks(
+        self,
+        uri: str,
+        username: str | None = None,
+        image_size: str | ImageSize | None = None,
+    ) -> list[TrackItem]:
         """Retrieve the tracks for a dynamic playlist based on the URI passed."""
         resp = await self._client.music.get_playlist_tracks(
             item_id=uri,
             provider_instance_id_or_domain=DYNAMIC_PLAYLIST_PROVIDER_ID,
             user=username,
         )
+        image_size = ensure_image_size(image_size) if image_size else None
         return process_track_items(
             mass_client=self._client,
             track_items=resp,
             config_entry_id=self._config_entry.entry_id,
             token=self._config_entry.runtime_data.token,
             proxy_inaccessible=self._proxy_inaccessible,
+            image_size=image_size,
         )
 
     @overload

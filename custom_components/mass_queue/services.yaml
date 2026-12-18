@@ -777,3 +777,22 @@ get_dynamic_playlist_tracks:
       example: "john"
       selector:
         text:
+    image_size:
+      name: Image Size
+      description: Size of images to return. If unset (or set to Zero), will return full-sized images.
+      required: false
+      selector:
+        select:
+          options:
+            - label: 'Default'
+              value: default
+            - label: '80px x 80px'
+              value: 80px
+            - label: '160px x 160px'
+              value: 160px
+            - label: '256px x 256px'
+              value: 256px
+            - label: '512px x 512px'
+              value: 512px
+            - label: '1024px x 1024px'
+              value: 1024px

@@ -274,7 +274,7 @@ def register_actions(hass) -> None:
         DOMAIN,
         SERVICE_GET_DYNAMIC_PLAYLIST_TRACKS,
         get_dynamic_playlist_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
         supports_response=SupportsResponse.ONLY,
     )
 
@@ -598,9 +598,10 @@ async def get_dynamic_playlist_tracks(call) -> dict:
     """Retrieve the albums for an artist."""
     config_entry_id = ensure_config_entry_id(call)
     username = call.data.get(ATTR_USERNAME)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_dynamic_playlist_tracks(uri=uri, username=username)
+    result = await actions.get_dynamic_playlist_tracks(uri=uri, username=username, image_size=image_size)
     dumped = [track.model_dump() for track in result]
     return {"tracks": dumped}
 
