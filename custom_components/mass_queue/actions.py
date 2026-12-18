@@ -601,7 +601,12 @@ class MassQueueActions:
                 user=username,
             )
 
-    async def get_artist_top_tracks(self, *, artist_uri: str) -> list[TrackItem]:
+    async def get_artist_top_tracks(
+        self,
+        *,
+        artist_uri: str,
+        image_size: str | ImageSize | None = None,
+    ) -> list[TrackItem]:
         """Retrieve the top tracks for an artist."""
         msg = f"Getting top tracks for artist URI {artist_uri}"
         logger.debug(msg)
@@ -620,12 +625,14 @@ class MassQueueActions:
                 provider_instance_id_or_domain=provider,
             )
             data = [Track.from_dict(item) for item in resp]
+        image_size = ensure_image_size(image_size) if image_size else None
         return process_track_items(
             mass_client=self._client,
             track_items=data,
             config_entry_id=self._config_entry.entry_id,
             token=self._config_entry.runtime_data.token,
             proxy_inaccessible=self._proxy_inaccessible,
+            image_size=image_size,
         )
 
     async def get_artist_top_albums(self, *, artist_uri: str) -> list[Album]:

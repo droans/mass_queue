@@ -246,7 +246,7 @@ def register_actions(hass) -> None:
         DOMAIN,
         SERVICE_GET_ARTIST_TOP_TRACKS,
         get_artist_top_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
@@ -553,9 +553,10 @@ async def remove_playlist_tracks(call: ServiceCall) -> None:
 async def get_artist_top_tracks(call) -> dict:
     """Retrieve the top tracks for an artist."""
     config_entry_id = ensure_config_entry_id(call)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_artist_top_tracks(artist_uri=uri)
+    result = await actions.get_artist_top_tracks(artist_uri=uri, image_size=image_size)
     dumped = [track.model_dump() for track in result]
     return {"tracks": dumped}
 
