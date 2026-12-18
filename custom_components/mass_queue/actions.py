@@ -406,7 +406,13 @@ class MassQueueActions:
             image_size=image_size,
         )
 
-    async def get_artist_tracks(self, *, artist_uri: str, username: str | None = None) -> list[TrackItem]:
+    async def get_artist_tracks(
+        self,
+        *,
+        artist_uri: str,
+        username: str | None = None,
+        image_size: str | ImageSize | None = None,
+    ) -> list[TrackItem]:
         """Get the tracks for an artist."""
         msg = f"Getting tracks for artist URI {artist_uri}"
         logger.debug(msg)
@@ -420,12 +426,14 @@ class MassQueueActions:
             provider_instance_id_or_domain=provider,
             user=username,
         )
+        image_size = ensure_image_size(image_size) if image_size else None
         return process_track_items(
             mass_client=self._client,
             track_items=resp,
             config_entry_id=self._config_entry.entry_id,
             token=self._config_entry.runtime_data.token,
             proxy_inaccessible=self._proxy_inaccessible,
+            image_size=image_size,
         )
 
     async def get_podcast_episodes(self, *, podcast_uri: str, username: str | None = None) -> list[PodcastEpisodeItem]:

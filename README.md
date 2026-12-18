@@ -203,11 +203,12 @@ media_player.music_assistant_speaker:
 **NOTE**: As of recent, Music Assistant has been returning an empty list unless the URI points to the library and represents an artist with cached entries.
 Consider using `mass_queue.get_artist_top_tracks` instead.
 
-| Parameter         | Type | Required | Default | Description                                              |
-|-------------------|------|----------|---------|----------------------------------------------------------|
-| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration              |
-| `uri`             | str  | Yes      | n/a     | The URI for the artist                                   |
-| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.         |
+| Parameter         | Type | Required | Default | Description                                                                                                              |
+|-------------------|------|----------|---------|--------------------------------------------------------------------------------------------------------------------------|
+| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration                                                                              |
+| `uri`             | str  | Yes      | n/a     | The URI for the artist                                                                                                   |
+| `username`        | str  | Yes      | n/a     | Music Assistant username to use for the request.                                                                         |
+| `image_size`      | str  | No       | default | Resize the media images to the selected value. Must be one of `default`, `80px`, `160px`, `256px`, `512px`, or `1024px`. |
 
 `mass_queue.get_artist_albums`: Returns the albums for the artist given by the URI.
 
