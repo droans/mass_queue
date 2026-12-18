@@ -9,9 +9,10 @@ from homeassistant.components.http import KEY_AUTHENTICATED, HomeAssistantView
 from homeassistant.helpers import aiohttp_client
 
 from custom_components.mass_queue.models.mass_queue import ProxiedImage
+from custom_components.mass_queue.utils import get_image_url_for_media_item
 
 from .conf_entries import get_mass_queue_config_entry
-from .const import ATTR_TOKEN, DOWNLOAD_IMAGE_TIMEOUT
+from .const import ATTR_IMAGE_SIZE, ATTR_TOKEN, DOWNLOAD_IMAGE_TIMEOUT
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -47,15 +48,24 @@ class MediaImageView(HomeAssistantView):
         )
         if not authenticated:
             raise web.HTTPUnauthorized
+        image_size = request.query.get(ATTR_IMAGE_SIZE)
         msg = f"Got request to proxy image for media URI {media_item_uri}"
+        msg = msg + f" size: {image_size}" if image_size else msg
         logger.debug(msg)
         client = config_entry_data.mass
         media_item = await client.music.get_item_by_uri(uri=media_item_uri)
-        media_image_url = client.get_media_item_image_url(item=media_item)
+        media_image_url = get_image_url_for_media_item(
+            client=client,
+            media_item=media_item,
+            size=image_size,
+        )
+        logger.debug(msg)
         if not media_image_url:
             msg = f"Cannot find media image for URI {media_item_uri}!"
             logger.error(msg)
             raise web.HTTPNotFound
+        msg = f"Got image URL: {media_image_url}"
+        logger.debug(msg)
         image = cast("ProxiedImage", await download_image(hass=self.hass, url=media_image_url))
         return web.Response(
             content_type=image.content_type,

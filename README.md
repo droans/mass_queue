@@ -367,7 +367,7 @@ The WebSocket commands below can be used by custom cards/integrations along with
 
 As many people may experience issues with displaying the images for local media while accessing Home Assistant remotely, an API endpoint was added to help proxy these images.
 
-The basic format for the API endpoint is `/api/mass_queue_proxy/image/{config_entry_id}/{media_item_uri}?token={token}`
+The basic format for the API endpoint is `/api/mass_queue_proxy/image/{config_entry_id}/{media_item_uri}?token={token}&image_size={size}`
 
 ### Parameters
 
@@ -385,6 +385,9 @@ The access token for the Music Assistant Queue Actions config entry. When used p
 
 Please note that the token changes on each restart. Please take this into consideration in your development.
 
+### `image_size`
+
+The size of image to return. Must be one of `0`, `80`, `160`, `512`, or `1024`.
 
 ## Installation
 
