@@ -1,6 +1,8 @@
 """Mass Queue Constants."""
 
+import typing
 from enum import StrEnum
+from typing import Literal
 
 AUTH_SCHEMA_VERSION = 28
 HASSIO_DISCOVERY_SCHEMA_VERSION = 28
@@ -101,6 +103,7 @@ ATTR_FORCE_DOWNLOAD = "force_download"
 ATTR_TYPE = "type"
 ATTR_USERNAME = "username"
 ATTR_TOKEN = "token"  # noqa: S105
+ATTR_IMAGE_SIZE = "image_size"
 
 WS_GET_INFO = "mass_queue/get_info"
 WS_GET_QUEUE_INFO = "mass_queue/get_queue_info"
@@ -130,3 +133,7 @@ class ControlEntityTranslationKeys(StrEnum):
     LOUDNESS = "loudness"
     NIGHT_MODE = "night_mode"
     SPEECH_ENHANCEMENT = "speech_enhancement"
+
+
+ImageSize = Literal[0, 80, 160, 256, 512, 1024]
+image_sizes = list(typing.get_args(ImageSize))

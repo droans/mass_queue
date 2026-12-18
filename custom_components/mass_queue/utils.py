@@ -3,7 +3,7 @@
 import base64
 import logging
 import urllib.parse
-from typing import TYPE_CHECKING, cast, overload
+from typing import TYPE_CHECKING, Any, cast, overload
 
 from aiocache.decorators import cached
 from aiocache.serializers import PickleSerializer
@@ -20,16 +20,6 @@ from music_assistant_models.media_items import (
     Track,
 )
 
-from custom_components.mass_queue.models.mass_queue import (
-    EntityInfoConnectionInformation,
-    EntityInfoEntriesInformation,
-    EntityInfoResponse,
-    EntityInfoServerConnectionInformation,
-    EntityInfoServerInformation,
-    PlayerControlEntities,
-    QueueInfoResponse,
-)
-
 from .conf_entries import (
     get_config_entry,
     get_mass_queue_entry_for_entity,
@@ -44,6 +34,17 @@ from .const import (
     ATTR_URI,
     DOWNLOAD_IMAGE_TIMEOUT,
     ControlEntityTranslationKeys,
+    ImageSize,
+    image_sizes,
+)
+from .models.mass_queue import (
+    EntityInfoConnectionInformation,
+    EntityInfoEntriesInformation,
+    EntityInfoResponse,
+    EntityInfoServerConnectionInformation,
+    EntityInfoServerInformation,
+    PlayerControlEntities,
+    QueueInfoResponse,
 )
 from .models.media_item import PlaylistItem, PodcastEpisodeItem, QueueItemRecord, TrackItem
 
@@ -55,7 +56,9 @@ if TYPE_CHECKING:
     from music_assistant_client import MusicAssistantClient
     from music_assistant_models.auth import User
     from music_assistant_models.media_items import (
+        ItemMapping,
         MediaItemImage,
+        MediaItemType,
         PlayableMediaItemType,
         PodcastEpisode,
         Radio,
@@ -314,15 +317,16 @@ def get_image_url_or_proxy(
     token: str,
     image_type: ImageType = ImageType.THUMB,
     proxy_inaccessible: bool,
+    size: ImageSize | None = None,
 ) -> str | None:
     """Retrieves the image URL or proxied image if unavailable."""
     media_image = mass_client.music.get_media_item_image(media_item, type=image_type)
     if not media_image:
         return None
     if media_image.remotely_accessible:
-        return mass_client.get_image_url(media_image)
+        return get_image_url_for_media_image(client=mass_client, media_image=media_image, size=size)
     return (
-        get_image_proxy_url(media_item=media_item, config_entry_id=config_entry_id, token=token)
+        get_image_proxy_url(media_item=media_item, config_entry_id=config_entry_id, token=token, size=size)
         if proxy_inaccessible
         else None
     )
@@ -355,6 +359,7 @@ async def get_image_for_item(
     queue_item: QueueItem | Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
     download_local: bool,
     image_type: ImageType = ImageType.THUMB,
+    size: ImageSize | None = None,
 ) -> str | None:
     """Get the image URL or b64-encoded string for an image.
 
@@ -362,7 +367,7 @@ async def get_image_for_item(
     """
     media_image = mass_client.music.get_media_item_image(queue_item, type=image_type)
     return (
-        await get_image(mass_client=mass_client, image=media_image, download_local=download_local)
+        await get_image(mass_client=mass_client, image=media_image, download_local=download_local, size=size)
         if media_image
         else None
     )
@@ -373,19 +378,25 @@ async def get_image(
     mass_client: MusicAssistantClient,
     image: MediaItemImage,
     download_local: bool,
+    size: ImageSize | None = None,
 ) -> str:
     """Get the image URL or b64-encoded string for an image.
 
     If `download_local` is True and the image is not accessible, returns a b64 encoded string instead.
     """
     if not image.remotely_accessible and download_local:
-        return await get_local_image(mass_client=mass_client, image=image)
-    return mass_client.get_image_url(image)
+        return await get_local_image(mass_client=mass_client, image=image, size=size)
+    return get_image_url_for_media_image(client=mass_client, media_image=image, size=size)
 
 
-async def get_local_image(*, mass_client: MusicAssistantClient, image: MediaItemImage) -> str:
+async def get_local_image(
+    *,
+    mass_client: MusicAssistantClient,
+    image: MediaItemImage,
+    size: ImageSize | None = None,
+) -> str:
     """Download and encode the URL from the image."""
-    url = mass_client.get_image_url(image)
+    url = get_image_url_for_media_image(client=mass_client, media_image=image, size=size)
     return await _download_local_image(url)
 
 
@@ -460,6 +471,17 @@ def ensure_uri(call: ServiceCall) -> str:
         msg = f"Expected string for URI, received {type(uri)}."
         raise ServiceValidationError(msg)
     return uri
+
+
+def ensure_image_size(size: Any) -> ImageSize:
+    """Ensure the image size passed is a valid size."""
+    if isinstance(size, str) and size.isnumeric():
+        size = int(size)
+    if size not in image_sizes:
+        msg = f"Unsupported size {size}, expected one of {', '.join(image_sizes)}"
+        logger.info(msg)
+        raise ServiceValidationError(msg)
+    return cast("ImageSize", size)
 
 
 def find_control_entity(entries: list[RegistryEntry], translation_key: ControlEntityTranslationKeys) -> str | None:
@@ -613,10 +635,53 @@ def get_image_proxy_url(
     media_item: QueueItem | Track | Radio | PodcastEpisode | Audiobook | SoundEffect,
     config_entry_id: str,
     token: str,
+    size: ImageSize | None = None,
 ) -> str | None:
     """Get the proxy API URL for an image."""
     uri = media_item.uri
     if not uri:
         return None
     encoded_uri = urllib.parse.quote(uri, safe="")
-    return f"/api/mass_queue_proxy/image/{config_entry_id}/{encoded_uri}?token={token}"
+    endpoint = f"/api/mass_queue_proxy/image/{config_entry_id}/{encoded_uri}?token={token}"
+    if size:
+        endpoint += f"&image_size={size}"
+    return endpoint
+
+
+def _clean_resized_image_url(url: str) -> str:
+    """Clean size errors in a resized image URL."""
+    return url.replace("w=$", "w=").replace("h=$", "h=")
+
+
+def get_image_url_for_media_item(
+    client: MusicAssistantClient,
+    media_item: MediaItemType | ItemMapping,
+    size: Any | None = None,
+) -> str | None:
+    """Retrieve a cleaned image URL from Music Assistant for a Media Item."""
+    msg = f"Retrieving image for media item {media_item}"
+    logger.debug(msg)
+    if not size:
+        logger.info("No size passed - getting standard URL.")
+        return client.get_media_item_image_url(item=media_item)
+    msg = f"Size: {size}"
+    logger.debug(msg)
+    size = ensure_image_size(size)
+    media_image_url = client.get_media_item_image_url(item=media_item, size=size)
+    msg = f"Got standard media image URL {media_image_url}"
+    logger.debug(msg)
+    if media_image_url:
+        return _clean_resized_image_url(media_image_url)
+    return media_image_url
+
+
+def get_image_url_for_media_image(
+    client: MusicAssistantClient,
+    media_image: MediaItemImage,
+    size: Any | None = None,
+) -> str:
+    """Retrieve a cleaned image URL from Music Assistant for a Media Item."""
+    if not size:
+        return client.get_image_url(image=media_image)
+    size = ensure_image_size(size)
+    return _clean_resized_image_url(client.get_image_url(image=media_image, size=size))
