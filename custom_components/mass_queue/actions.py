@@ -546,7 +546,7 @@ class MassQueueActions:
             )
             return [Artist.from_dict(artist) for artist in data]
 
-    async def get_similar_tracks(self, *, track_uri: str) -> list[TrackItem]:
+    async def get_similar_tracks(self, *, track_uri: str, image_size: str | ImageSize | None = None) -> list[TrackItem]:
         """Retrieve similar tracks."""
         msg = f"Finding similar tracks to {track_uri}"
         logger.debug(msg)
@@ -565,12 +565,14 @@ class MassQueueActions:
                 provider_instance_id_or_domain=provider,
             )
             data = [Track.from_dict(track) for track in resp]
+        image_size = ensure_image_size(image_size) if image_size else None
         return process_track_items(
             mass_client=self._client,
             track_items=data,
             config_entry_id=self._config_entry.entry_id,
             token=self._config_entry.runtime_data.token,
             proxy_inaccessible=self._proxy_inaccessible,
+            image_size=image_size,
         )
 
     async def remove_playlist_tracks(

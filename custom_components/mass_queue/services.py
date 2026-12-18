@@ -218,7 +218,7 @@ def register_actions(hass) -> None:
         DOMAIN,
         SERVICE_GET_SIMILAR_TRACKS,
         get_similar_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
@@ -522,9 +522,10 @@ async def get_similar_artists(call: ServiceCall) -> dict:
 async def get_similar_tracks(call: ServiceCall) -> dict:
     """Retrieve similar tracks."""
     config_entry_id = ensure_config_entry_id(call)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    tracks = await actions.get_similar_tracks(track_uri=uri)
+    tracks = await actions.get_similar_tracks(track_uri=uri, image_size=image_size)
     dumped = [track.model_dump() for track in tracks]
     return {
         "tracks": dumped,
