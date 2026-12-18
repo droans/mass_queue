@@ -8,11 +8,12 @@ from aiohttp import ClientTimeout, web
 from homeassistant.components.http import KEY_AUTHENTICATED, HomeAssistantView
 from homeassistant.helpers import aiohttp_client
 
+from custom_components.mass_queue.models.mass_queue import ProxiedImage
+
 from .conf_entries import get_mass_queue_config_entry
 from .const import ATTR_TOKEN, DOWNLOAD_IMAGE_TIMEOUT
 
 if TYPE_CHECKING:
-    from aiohttp import ClientResponse
     from homeassistant.core import HomeAssistant
 
     from . import MusicAssistantQueueEntryData
@@ -55,19 +56,26 @@ class MediaImageView(HomeAssistantView):
             msg = f"Cannot find media image for URI {media_item_uri}!"
             logger.error(msg)
             raise web.HTTPNotFound
-        image = await download_image(hass=self.hass, url=media_image_url)
-        content_type = image.content_type
-        content_length = image.content_length or image.content.total_bytes
+        image = cast("ProxiedImage", await download_image(hass=self.hass, url=media_image_url))
         return web.Response(
-            content_type=content_type,
-            body=image.content,
-            headers={"Content-Length": str(content_length)},
+            content_type=image.content_type,
+            body=image.body,
+            headers={"Content-Length": str(image.content_length)},
         )
 
 
 @cached(ttl=14400)  # 4 hours
-async def download_image(hass: HomeAssistant, url: str) -> ClientResponse:
+async def download_image(hass: HomeAssistant, url: str) -> ProxiedImage:
     """Download a single image."""
     timeout = ClientTimeout(total=DOWNLOAD_IMAGE_TIMEOUT)
     session = aiohttp_client.async_get_clientsession(hass)
-    return await session.get(url, timeout=timeout)
+    image = await session.get(url, timeout=timeout)
+    image.raise_for_status()
+    content_type = image.content_type
+    content_length = image.content_length or image.content.total_bytes
+    body = await image.content.read()
+    return ProxiedImage(
+        content_length=content_length,
+        content_type=content_type,
+        body=body,
+    )

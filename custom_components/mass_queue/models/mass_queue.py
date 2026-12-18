@@ -156,3 +156,11 @@ def generate_media_uri(*, provider: str, media_type: str, item_id: str) -> Media
     """Generate a MediaURI from the media parts."""
     uri = f"{provider}://{media_type}/{item_id}"
     return MediaURI(uri=uri)
+
+
+class ProxiedImage(BaseModel):
+    """Model for a proxied image response."""
+
+    content_type: str
+    content_length: int
+    body: bytes
