@@ -99,11 +99,11 @@ class MassQueueActions:
     def get_queue_items(
         self,
         *,
-        limit: int | None,
-        offset: int | None,
-        limit_before: int | None,
-        limit_after: int | None,
         entity_id: str,
+        limit: int | None = None,
+        offset: int | None = None,
+        limit_before: int | None = None,
+        limit_after: int | None = None,
     ) -> list[QueueItemRecord]:
         """Retrieve the items in a single queue."""
         msg = f"Getting queue items for entity {entity_id} with params: Limit: {limit}, Offset: {offset}, Limit before: {limit_before}, Limit After {limit_after}"
