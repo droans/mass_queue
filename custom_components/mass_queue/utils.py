@@ -193,6 +193,7 @@ def process_podcast_episodes(
     config_entry_id: str,
     token: str,
     proxy_inaccessible: bool,
+    image_size: ImageSize | None = None,
 ) -> list[PodcastEpisodeItem]:
     """Process the podcast episodes for responses."""
     return [
@@ -202,6 +203,7 @@ def process_podcast_episodes(
             config_entry_id=config_entry_id,
             token=token,
             proxy_inaccessible=proxy_inaccessible,
+            image_size=image_size,
         )
         for podcast_episode in podcast_episodes
     ]
@@ -214,6 +216,7 @@ def process_podcast_episode(
     config_entry_id: str,
     token: str,
     proxy_inaccessible: bool,
+    image_size: ImageSize | None = None,
 ) -> PodcastEpisodeItem:
     """Process a single podcast episode for response."""
     image = get_image_url_or_proxy(
@@ -222,6 +225,7 @@ def process_podcast_episode(
         config_entry_id=config_entry_id,
         token=token,
         proxy_inaccessible=proxy_inaccessible,
+        size=image_size,
     )
     media_title = podcast_episode.name
     media_content_id = podcast_episode.uri or ""
