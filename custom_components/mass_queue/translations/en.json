@@ -292,6 +292,10 @@
         "username": {
           "name": "Username",
           "description": "Music Assistant username used for this request."
+        },
+        "image_size": {
+          "name": "Image Size",
+          "description": "Size of images to return. If unset (or set to Zero), will return full-sized images."
         }
       }
     },

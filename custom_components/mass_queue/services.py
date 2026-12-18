@@ -169,7 +169,7 @@ def register_actions(hass) -> None:
         DOMAIN,
         SERVICE_GET_ALBUM_TRACKS,
         get_album_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
@@ -435,9 +435,10 @@ async def get_album_tracks(call: ServiceCall) -> dict:
     """Retrieve the tracks on an album."""
     config_entry_id = ensure_config_entry_id(call)
     username = call.data.get(ATTR_USERNAME)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_album_tracks(album_uri=uri, username=username)
+    result = await actions.get_album_tracks(album_uri=uri, username=username, image_size=image_size)
     dumped = [track.model_dump() for track in result]
     return {"tracks": dumped}
 

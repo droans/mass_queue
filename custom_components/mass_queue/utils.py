@@ -247,6 +247,7 @@ def process_track_items(
     config_entry_id: str,
     token: str,
     proxy_inaccessible: bool,
+    image_size: ImageSize | None = None,
 ) -> list[TrackItem]:
     """Process the track items for responses."""
     return [
@@ -256,6 +257,7 @@ def process_track_items(
             config_entry_id=config_entry_id,
             token=token,
             proxy_inaccessible=proxy_inaccessible,
+            image_size=image_size,
         )
         for track_item in track_items
     ]
