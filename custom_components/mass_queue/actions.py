@@ -24,20 +24,18 @@ from .const import (
     ImageSize,
 )
 from .controller import MassQueueController
-from .models.mass_queue import MediaURI, generate_media_uri
-from .models.media_item import (
-    RecommendationItem,
-    RecommendationList,
-)
-from .utils import (
-    ensure_entity_exists,
-    ensure_image_size,
-    get_image,
+from .util.images import get_image, resize_queue_images
+from .util.media_items import (
     process_playlist_items,
     process_podcast_episodes,
     process_track_items,
-    resize_queue_images,
 )
+from .util.models.mass_queue import MediaURI, generate_media_uri
+from .util.models.media_item import (
+    RecommendationItem,
+    RecommendationList,
+)
+from .util.validation import ensure_entity_exists, ensure_image_size
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -48,7 +46,7 @@ if TYPE_CHECKING:
         Podcast,
     )
 
-    from .models.media_item import (
+    from .util.models.media_item import (
         PlaylistItem,
         PodcastEpisodeItem,
         QueueItemRecord,

@@ -11,13 +11,13 @@ from music_assistant_models.player import Player
 from music_assistant_models.player_queue import PlayerQueue
 
 from .const import CONF_DOWNLOAD_LOCAL, MASS_QUEUE_EVENT_DOMAIN
-from .models.mass_queue import (
+from .util.media_items import process_queue_items
+from .util.models.mass_queue import (
     ControllerPlayer,
     ControllerQueue,
     PlayerUpdatedDetails,
     QueueUpdatedDetails,
 )
-from .utils import process_queue_items
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry

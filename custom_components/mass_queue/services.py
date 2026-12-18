@@ -64,7 +64,13 @@ from .schemas import (
     SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
     SET_GROUP_VOLUME_SERVICE_SCHEMA,
 )
-from .utils import ensure_config_entry_id, ensure_entity_id, ensure_queue_item_id, ensure_uri, get_actions_controller
+from .util.integration import get_actions_controller
+from .util.validation import (
+    ensure_config_entry_id,
+    ensure_entity_id,
+    ensure_queue_item_id,
+    ensure_uri,
+)
 
 logger = logging.getLogger(__name__)
 

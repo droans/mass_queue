@@ -38,7 +38,7 @@ from .actions import setup_actions
 from .api import MediaImageView
 from .const import CONF_TOKEN, DOMAIN
 from .services import register_actions
-from .utils import get_mass_client
+from .util.integration import get_mass_client
 from .websocket_commands import (
     api_fetch_image,
     api_get_access_token,

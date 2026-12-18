@@ -8,7 +8,6 @@ from homeassistant.components import websocket_api
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.exceptions import ServiceValidationError
 
-from .conf_entries import get_mass_queue_config_entry, get_mass_queue_entry_for_entity
 from .const import (
     ATTR_CONFIG_ENTRY_ID,
     ATTR_FORCE_DOWNLOAD,
@@ -22,14 +21,10 @@ from .const import (
     WS_GET_QUEUE_INFO,
     WS_GET_USER_INFO,
 )
-from .utils import (
-    get_actions_controller,
-    get_entity_info,
-    get_image,
-    get_local_image,
-    get_queue_info,
-    get_user_info,
-)
+from .util.conf_entries import get_mass_queue_config_entry, get_mass_queue_entry_for_entity
+from .util.images import get_image, get_local_image
+from .util.information import get_entity_info, get_queue_info, get_user_info
+from .util.integration import get_actions_controller
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
