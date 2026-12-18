@@ -290,9 +290,7 @@ async def send_command(call: ServiceCall) -> ServiceResponse:
         raise ServiceValidationError(msg)
     actions = get_actions_controller(config_entry_id=config_entry_id)
     result = await actions.send_command(command=command, data=data)
-    if result:
-        return {"result": result}
-    return None
+    return {"result": result}
 
 
 async def get_queue_items(call: ServiceCall) -> dict:
