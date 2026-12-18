@@ -644,7 +644,7 @@ def get_image_proxy_url(
     encoded_uri = urllib.parse.quote(uri, safe="")
     endpoint = f"/api/mass_queue_proxy/image/{config_entry_id}/{encoded_uri}?token={token}"
     if size:
-        endpoint += f"&size={size}"
+        endpoint += f"&image_size={size}"
     return endpoint
 
 
