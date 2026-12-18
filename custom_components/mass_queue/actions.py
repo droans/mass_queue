@@ -346,7 +346,13 @@ class MassQueueActions:
         player_id = self.get_queue_id(entity_id=entity_id, raise_on_fail=True)
         await self._client.players.group_volume(player_id=player_id, volume_level=volume_level)
 
-    async def get_playlist_tracks(self, *, playlist_uri: str, username: str | None = None) -> list[PlaylistItem]:
+    async def get_playlist_tracks(
+        self,
+        *,
+        playlist_uri: str,
+        username: str | None = None,
+        image_size: str | ImageSize | None = None,
+    ) -> list[PlaylistItem]:
         """Get the tracks in a playlist."""
         msg = f"Getting playlist tracks for URI {playlist_uri}"
         logger.debug(msg)
@@ -360,12 +366,14 @@ class MassQueueActions:
             provider_instance_id_or_domain=provider,
             user=username,
         )
+        image_size = ensure_image_size(image_size) if image_size else None
         return process_playlist_items(
             mass_client=self._client,
             track_items=resp,
             config_entry_id=self._config_entry.entry_id,
             token=self._config_entry.runtime_data.token,
             proxy_inaccessible=self._proxy_inaccessible,
+            image_size=image_size,
         )
 
     async def get_album_tracks(self, *, album_uri: str, username: str | None = None) -> list[TrackItem]:

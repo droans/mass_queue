@@ -147,6 +147,7 @@ def process_playlist_items(
     config_entry_id: str,
     token: str,
     proxy_inaccessible: bool,
+    image_size: ImageSize | None = None,
 ) -> list[PlaylistItem]:
     """Process the playlist items for responses."""
     return [
@@ -156,6 +157,7 @@ def process_playlist_items(
             config_entry_id=config_entry_id,
             token=token,
             proxy_inaccessible=proxy_inaccessible,
+            image_size=image_size,
         )
         for track_item in track_items
     ]
@@ -168,6 +170,7 @@ def process_playlist_item(
     config_entry_id: str,
     token: str,
     proxy_inaccessible: bool,
+    image_size: ImageSize | None = None,
 ) -> PlaylistItem:
     """Process a single playlist item for response."""
     processed_track = process_track_item(
@@ -176,6 +179,7 @@ def process_playlist_item(
         config_entry_id=config_entry_id,
         token=token,
         proxy_inaccessible=proxy_inaccessible,
+        image_size=image_size,
     )
     dumped = processed_track.model_dump()
     dumped[ATTR_POSITION] = track_item.position
@@ -264,6 +268,7 @@ def process_track_item(
     config_entry_id: str,
     token: str,
     proxy_inaccessible: bool,
+    image_size: ImageSize | None = None,
 ) -> TrackItem:
     """Process a single track item for response."""
     image = get_image_url_or_proxy(
@@ -272,6 +277,7 @@ def process_track_item(
         config_entry_id=config_entry_id,
         token=token,
         proxy_inaccessible=proxy_inaccessible,
+        size=image_size,
     )
     album = cast("Album | None", track_item.album) if hasattr(track_item, "album") else None
     media_album_name = album.name if album else None

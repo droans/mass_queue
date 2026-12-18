@@ -61,6 +61,7 @@ from .schemas import (
     SERVICE_SCHEMA_PLAYER_ONLY,
     SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
     SERVICE_SCHEMA_URI_WITH_CONFIG,
+    SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
     SET_GROUP_VOLUME_SERVICE_SCHEMA,
 )
 from .utils import ensure_config_entry_id, ensure_entity_id, ensure_queue_item_id, ensure_uri, get_actions_controller
@@ -161,7 +162,7 @@ def register_actions(hass) -> None:
         DOMAIN,
         SERVICE_GET_PLAYLIST_TRACKS,
         get_playlist_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
@@ -422,9 +423,10 @@ async def get_playlist_tracks(call: ServiceCall) -> dict:
     """Retrieve the tracks from a playlist."""
     config_entry_id = ensure_config_entry_id(call)
     username = call.data.get(ATTR_USERNAME)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     uri = ensure_uri(call)
     actions = get_actions_controller(config_entry_id=config_entry_id)
-    result = await actions.get_playlist_tracks(playlist_uri=uri, username=username)
+    result = await actions.get_playlist_tracks(playlist_uri=uri, username=username, image_size=image_size)
     dumped = [track.model_dump() for track in result]
     return {"tracks": dumped}
 

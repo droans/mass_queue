@@ -62,6 +62,14 @@ SERVICE_SCHEMA_URI_WITH_CONFIG = vol.Schema(
     },
 )
 
+SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE = vol.Schema(
+    {
+        vol.Required(ATTR_CONFIG_ENTRY_ID): str,
+        vol.Required(ATTR_URI): str,
+        vol.Optional(ATTR_IMAGE_SIZE): str,
+    },
+)
+
 """Media Actions"""
 TRACK_ITEM_SCHEMA = vol.Schema(
     {
