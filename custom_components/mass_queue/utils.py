@@ -397,6 +397,7 @@ async def _download_local_image(url: str) -> str:
     timeout = ClientTimeout(total=DOWNLOAD_IMAGE_TIMEOUT)
     try:
         req = await session.get(url, timeout=timeout)
+        req.raise_for_status()
         read = await req.content.read()
     except Exception:
         msg = "Received exception when downloading image:"

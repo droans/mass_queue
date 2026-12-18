@@ -70,4 +70,6 @@ async def download_image(hass: HomeAssistant, url: str) -> ClientResponse:
     """Download a single image."""
     timeout = ClientTimeout(total=DOWNLOAD_IMAGE_TIMEOUT)
     session = aiohttp_client.async_get_clientsession(hass)
-    return await session.get(url, timeout=timeout)
+    image = await session.get(url, timeout=timeout)
+    image.raise_for_status()
+    return image
