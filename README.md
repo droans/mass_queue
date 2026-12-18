@@ -351,6 +351,7 @@ The WebSocket commands below can be used by custom cards/integrations along with
 | `entity_id`       | str  | No       | n/a     | Entity ID for a Music Assistant media player. One of `config_entry_id` or `entity_id` must be passed. |
 | `media_uri`       | str  | Yes      | n/a     | URI for the media item to grab image for.                                                             |
 | `force_download`  | str  | No       | false   | Always return encoded image instead of URL.                                                           |
+| `image_size`      | int  | No       | None    | Optional; The size of the image to return. Must be one of `0`, `80`, `160`, `512`, or `1024`          |
 
 `mass_queue/get_access_token`: Returns the access token for the media image proxy.
 

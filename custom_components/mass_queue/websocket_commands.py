@@ -12,6 +12,7 @@ from .conf_entries import get_mass_queue_config_entry, get_mass_queue_entry_for_
 from .const import (
     ATTR_CONFIG_ENTRY_ID,
     ATTR_FORCE_DOWNLOAD,
+    ATTR_IMAGE_SIZE,
     ATTR_MEDIA_URI,
     ATTR_TYPE,
     ATTR_USERNAME,
@@ -128,6 +129,7 @@ async def api_get_user_info(
         probatio.Optional(ATTR_ENTITY_ID): str,
         probatio.Required(ATTR_MEDIA_URI): str,
         probatio.Optional(ATTR_FORCE_DOWNLOAD): bool,
+        probatio.Optional(ATTR_IMAGE_SIZE): int,
     },
 )
 @websocket_api.async_response
@@ -151,8 +153,17 @@ async def api_fetch_image(
     if not media_uri:
         log = "No media URI received!"
         raise ServiceValidationError(log)
-    force_download = msg.get(ATTR_FORCE_DOWNLOAD, False)
-    log = f"Attempting to get image for URI {media_uri} (force download: {force_download})."
+    force_download = msg.get(ATTR_FORCE_DOWNLOAD)
+    image_size = msg.get(ATTR_IMAGE_SIZE)
+    log = f"Attempting to get image for URI {media_uri}"
+    log_adds = []
+    if force_download is not None:
+        log_adds.append(f"Force Download: {force_download}")
+    if image_size is not None:
+        log_adds.append(f"Image Size: {image_size}")
+    if log_adds:
+        log += f" ({', '.join(log_adds)})"
+    log += "."
     logger.debug(log)
     download_local = actions._proxy_inaccessible
     client = actions._client
@@ -162,9 +173,9 @@ async def api_fetch_image(
         connection.send_result(msg["id"], {"status": False, "message": "No images found"})
         return
     result = (
-        await get_local_image(mass_client=client, image=image)
+        await get_local_image(mass_client=client, image=image, size=image_size)
         if force_download
-        else await get_image(mass_client=client, image=image, download_local=download_local)
+        else await get_image(mass_client=client, image=image, download_local=download_local, size=image_size)
     )
     connection.send_result(msg["id"], {"status": True, "image": result})
 
