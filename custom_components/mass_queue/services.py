@@ -8,6 +8,7 @@ from homeassistant.exceptions import ServiceValidationError
 from .const import (
     ATTR_COMMAND,
     ATTR_DATA,
+    ATTR_IMAGE_SIZE,
     ATTR_LIMIT,
     ATTR_LIMIT_AFTER,
     ATTR_LIMIT_BEFORE,
@@ -300,19 +301,22 @@ async def get_queue_items(call: ServiceCall) -> dict:
     offset = call.data.get(ATTR_OFFSET, DEFAULT_QUEUE_ITEMS_OFFSET)
     limit_before = call.data.get(ATTR_LIMIT_BEFORE, 0)
     limit_after = call.data.get(ATTR_LIMIT_AFTER, 0)
+    image_size = call.data.get(ATTR_IMAGE_SIZE, None)
     msg = f"Got request to get queue items for entity {entity_id}"
     logger.debug(msg)
     msg = f"Limit: {limit}, Offset: {offset}, Limit before: {limit_before}, Limit After {limit_after}"
+    if image_size:
+        msg += f", Image Sizes: {image_size}"
     logger.debug(msg)
-
     assert entity_id
     actions = get_actions_controller(entity_id=entity_id)
-    queue_items = actions.get_queue_items(
+    queue_items = await actions.get_queue_items(
         limit=limit,
         offset=offset,
         limit_before=limit_before,
         limit_after=limit_after,
         entity_id=entity_id,
+        image_size=image_size,
     )
     msg = f"Got queue items: {len(queue_items)}"
     dumped = [item.model_dump() for item in queue_items]

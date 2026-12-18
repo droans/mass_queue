@@ -21,6 +21,7 @@ from .const import (
     DEFAULT_QUEUE_ITEMS_LIMIT,
     DEFAULT_QUEUE_ITEMS_OFFSET,
     DYNAMIC_PLAYLIST_PROVIDER_ID,
+    ImageSize,
 )
 from .controller import MassQueueController
 from .models.mass_queue import MediaURI, generate_media_uri
@@ -30,10 +31,12 @@ from .models.media_item import (
 )
 from .utils import (
     ensure_entity_exists,
+    ensure_image_size,
     get_image,
     process_playlist_items,
     process_podcast_episodes,
     process_track_items,
+    resize_queue_images,
 )
 
 if TYPE_CHECKING:
@@ -96,7 +99,7 @@ class MassQueueActions:
             raise ServiceValidationError(msg)
         return queue_id
 
-    def get_queue_items(
+    async def get_queue_items(
         self,
         *,
         entity_id: str,
@@ -104,6 +107,7 @@ class MassQueueActions:
         offset: int | None = None,
         limit_before: int | None = None,
         limit_after: int | None = None,
+        image_size: str | ImageSize | None = None,
     ) -> list[QueueItemRecord]:
         """Retrieve the items in a single queue."""
         msg = f"Getting queue items for entity {entity_id} with params: Limit: {limit}, Offset: {offset}, Limit before: {limit_before}, Limit After {limit_after}"
@@ -140,7 +144,11 @@ class MassQueueActions:
         logger.debug(msg)
         msg = f"Total processed queue items: {len(queue.processed_queue_items) if queue.processed_queue_items else 'No queue found!'}"
         logger.debug(msg)
-        return queue.processed_queue_items[offset : offset + limit]
+        queue_items = queue.processed_queue_items[offset : offset + limit]
+        if image_size:
+            size = ensure_image_size(image_size)
+            return await resize_queue_images(mass_client=self._client, queue_items=queue_items, image_size=size)
+        return queue_items
 
     async def remove_queue_item(self, *, entity_id: str, queue_item_id: str, username: str | None = None) -> None:
         """Remove selected item from the queue."""

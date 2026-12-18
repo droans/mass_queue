@@ -49,6 +49,7 @@ The response schemas for all new actions and WebSocket commands can be found at 
 | `offset`        | int  | No       | n/a                         | Location in queue to start where zero equals the first item in queue, not the current item. By default, will start with five items before actively playing item. |
 | `limit_before`  | int  | No       | 5                           | Number of items to pull before current active item in queue.                                                                                                     |
 | `limit_after`   | int  | No       | 100                         | Number of items to pull after current active item in queue.                                                                                                      |
+| `image_size`    | str  | No       | default                     | Resize the media images to the selected value. Must be one of `default`, `80px`, `160px`, `256px`, `512px`, or `1024px`.                                         |
 
 Example Output:
 ```yaml

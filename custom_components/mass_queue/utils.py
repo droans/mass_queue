@@ -1,5 +1,6 @@
 """Controllers for the queue and players cache."""
 
+import asyncio
 import base64
 import logging
 import urllib.parse
@@ -14,6 +15,7 @@ from homeassistant.helpers import aiohttp_client
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from music_assistant_models.enums import ImageType
+from music_assistant_models.errors import InvalidProviderURI, MediaNotFoundError, MusicAssistantError
 from music_assistant_models.media_items import (
     Album,
     Audiobook,
@@ -33,6 +35,7 @@ from .const import (
     ATTR_QUEUE_ITEM_ID,
     ATTR_URI,
     DOWNLOAD_IMAGE_TIMEOUT,
+    IMAGE_SIZES_PX,
     ControlEntityTranslationKeys,
     ImageSize,
     image_sizes,
@@ -102,6 +105,39 @@ def get_actions_controller(
         entry = get_config_entry(config_entry_id=config_entry_id)
     runtime_data = cast("MusicAssistantQueueEntryData", entry.runtime_data)
     return runtime_data.actions
+
+
+async def resize_queue_images(
+    *,
+    mass_client: MusicAssistantClient,
+    queue_items: list[QueueItemRecord],
+    image_size: ImageSize,
+) -> list[QueueItemRecord]:
+    """Update images for queue items with an updated image size."""
+    awaitables = [
+        resize_queue_image(
+            mass_client=mass_client,
+            queue_item=queue_item,
+            image_size=image_size,
+        )
+        for queue_item in queue_items
+    ]
+    return await asyncio.gather(*awaitables)
+
+
+async def resize_queue_image(
+    *,
+    mass_client: MusicAssistantClient,
+    queue_item: QueueItemRecord,
+    image_size: ImageSize,
+) -> QueueItemRecord:
+    """Update the image URI for a single queue item with an updated image size."""
+    queue_item.media_image = await get_media_image_url_for_media_uri(
+        client=mass_client,
+        media_uri=queue_item.media_content_id,
+        size=image_size,
+    )
+    return queue_item
 
 
 def process_playlist_items(
@@ -475,8 +511,11 @@ def ensure_uri(call: ServiceCall) -> str:
 
 def ensure_image_size(size: Any) -> ImageSize:
     """Ensure the image size passed is a valid size."""
-    if isinstance(size, str) and size.isnumeric():
-        size = int(size)
+    if isinstance(size, str):
+        if size.lower() in IMAGE_SIZES_PX:
+            return IMAGE_SIZES_PX[size]
+        if size.isnumeric():
+            size = int(size)
     if size not in image_sizes:
         msg = f"Unsupported size {size}, expected one of {', '.join(image_sizes)}"
         logger.info(msg)
@@ -685,3 +724,25 @@ def get_image_url_for_media_image(
         return client.get_image_url(image=media_image)
     size = ensure_image_size(size)
     return _clean_resized_image_url(client.get_image_url(image=media_image, size=size))
+
+
+@cached(serializer=PickleSerializer(), ttl=43200)  # 12 hours
+async def get_media_image_url_for_media_uri(
+    client: MusicAssistantClient,
+    media_uri: str,
+    size: Any | None = None,
+) -> str | None:
+    """Retrieve the media image URL for the media URI passed."""
+    try:
+        media_item = await client.music.get_item_by_uri(uri=media_uri)
+    except MediaNotFoundError:
+        return None
+    except MusicAssistantError as e:
+        msg = f"Could not get media image for URI {media_uri}: No controller for media type"
+        logger.info(msg)
+        raise ServiceValidationError(msg) from e
+    except InvalidProviderURI as e:
+        msg = f"Could not get media image for URI {media_uri}: URI is invalid."
+        logger.info(msg)
+        raise ServiceValidationError(msg) from e
+    return get_image_url_for_media_item(client=client, media_item=media_item, size=size)

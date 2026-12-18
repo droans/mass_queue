@@ -10,6 +10,7 @@ from .const import (
     ATTR_DURATION,
     ATTR_ENABLED,
     ATTR_FAVORITE,
+    ATTR_IMAGE_SIZE,
     ATTR_LIMIT,
     ATTR_LIMIT_AFTER,
     ATTR_LIMIT_BEFORE,
@@ -111,6 +112,7 @@ QUEUE_ITEMS_SERVICE_SCHEMA = vol.Schema(
         vol.Optional(ATTR_LIMIT): int,
         vol.Optional(ATTR_LIMIT_BEFORE): int,
         vol.Optional(ATTR_LIMIT_AFTER): int,
+        vol.Optional(ATTR_IMAGE_SIZE): str,
     },
 )
 SERVICE_SCHEMA_PLAYER_QUEUE_ITEM = vol.Schema(

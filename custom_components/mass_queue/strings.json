@@ -94,6 +94,10 @@
         "entity": {
           "name": "Entity",
           "description": "Music Assistant Media Player Entity."
+        },
+        "image_size": {
+          "name": "Image Size",
+          "description": "Size of images to return. If unset (or set to Zero), will return full-sized images."
         }
       }
     },
