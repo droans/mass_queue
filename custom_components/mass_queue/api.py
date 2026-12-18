@@ -8,11 +8,10 @@ from aiohttp import ClientTimeout, web
 from homeassistant.components.http import KEY_AUTHENTICATED, HomeAssistantView
 from homeassistant.helpers import aiohttp_client
 
-from custom_components.mass_queue.models.mass_queue import ProxiedImage
-from custom_components.mass_queue.utils import get_image_url_for_media_item
-
-from .conf_entries import get_mass_queue_config_entry
 from .const import ATTR_IMAGE_SIZE, ATTR_TOKEN, DOWNLOAD_IMAGE_TIMEOUT
+from .util.conf_entries import get_mass_queue_config_entry
+from .util.images import get_image_url_for_media_item
+from .util.models.mass_queue import ProxiedImage
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

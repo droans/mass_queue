@@ -1,13 +1,19 @@
-"""Functions related to handling config entries."""
+"""Functions related to interacting with config entries and data."""
 
 import logging
+from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import async_get_hass, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.mass_queue.const import DOMAIN, MASS_DOMAIN
+from custom_components.mass_queue.const import DOMAIN, MASS_DOMAIN, ControlEntityTranslationKeys
+
+from .models.mass_queue import PlayerControlEntities
+
+if TYPE_CHECKING:
+    from homeassistant.helpers.entity_registry import RegistryEntry
 
 logger = logging.getLogger(__name__)
 
@@ -93,3 +99,35 @@ def _get_music_assistant_entries() -> list[ConfigEntry]:
     hass = async_get_hass()
     entries = hass.config_entries.async_entries()
     return [entry for entry in entries if entry.domain == MASS_DOMAIN]
+
+
+def find_control_entity(entries: list[RegistryEntry], translation_key: ControlEntityTranslationKeys) -> str | None:
+    """Finds the control entity for a device via the translation key."""
+    for entry in entries:
+        if entry.translation_key == translation_key:
+            return entry.entity_id
+    return None
+
+
+def get_control_entities(entity_id: str) -> PlayerControlEntities:
+    """Get the control entities for a player via its entity ID."""
+    hass = async_get_hass()
+    registry = er.async_get(hass)
+    entry = registry.async_get(entity_id)
+    if not entry:
+        return PlayerControlEntities()
+    device_id = entry.device_id
+    if not device_id:
+        return PlayerControlEntities()
+    entries = er.async_entries_for_device(registry, device_id=device_id)
+
+    return PlayerControlEntities(
+        favorite=find_control_entity(entries, ControlEntityTranslationKeys.FAVORITE),
+        crossfade=find_control_entity(entries, ControlEntityTranslationKeys.CROSSFADE),
+        autoplay=find_control_entity(entries, ControlEntityTranslationKeys.AUTOPLAY),
+        bass=find_control_entity(entries, ControlEntityTranslationKeys.BASS),
+        treble=find_control_entity(entries, ControlEntityTranslationKeys.TREBLE),
+        loudness=find_control_entity(entries, ControlEntityTranslationKeys.LOUDNESS),
+        night_mode=find_control_entity(entries, ControlEntityTranslationKeys.NIGHT_MODE),
+        speech_enhancement=find_control_entity(entries, ControlEntityTranslationKeys.SPEECH_ENHANCEMENT),
+    )
