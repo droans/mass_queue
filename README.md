@@ -369,25 +369,12 @@ As many people may experience issues with displaying the images for local media 
 
 The basic format for the API endpoint is `/api/mass_queue_proxy/image/{config_entry_id}/{media_item_uri}?token={token}&image_size={size}`
 
-### Parameters
-
-#### `config_entry_id`
-
-The config entry ID for the Music Assistant Queue Actions instance. When used programmatically, this can be obtained by knowing the `entity_id` of a player and using the `mass_queue/get_info` WebSocket endpoint.
-
-### `media_item_uri`
-
-The URI for the media item that will be used. Please note that this **must** be encoded as a URI component.
-
-### `token`
-
-The access token for the Music Assistant Queue Actions config entry. When used programmatically, this can be obtained by knowing the `entity_id` of a player or the instances `config_entry_id` and using the `mass_queue/get_access_token` WebSocket endpoint.
-
-Please note that the token changes on each restart. Please take this into consideration in your development.
-
-### `image_size`
-
-The size of image to return. Must be one of `0`, `80`, `160`, `512`, or `1024`.
+| Parameter         | Type | Required | Default |  Description                                                                                                                 |
+|-------------------|------|----------|---------|------------------------------------------------------------------------------------------------------------------------------|
+| `config_entry_id` | str  | Yes      | n/a     | Config entry ID for the Mass Queue instance.                                                                                 |
+| `media_item_uri`  | str  | Yes      | n/a     | The URI representing the media item you would like to retreive an image for. This **must** be encoded as a URI component.    |
+| `token`           | str  | Yes      | n/a     | The access token for the Music Assistant Queue Actions config entry. Can be obtained by using `mass_queue/get_access_token`. |
+| `image_size`      | int  | No       | None    | Optional; The size of the image to return. Must be one of `0`, `80`, `160`, `512`, or `1024`                                 |
 
 ## Installation
 
