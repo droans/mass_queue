@@ -45,21 +45,23 @@ class MediaURI(BaseModel):
     @property
     def provider(self) -> str:
         """Return the provider."""
-        return self.uri.split("://")[0]
+        return self.uri.split("://", 1)[0]
 
     @computed_field
     @property
     def media_type(self) -> str:
         """Return the provider."""
-        _, media_path = self.uri.split("://")
-        return media_path.split("/")[0]
+        _, media_path = self.uri.split("://", 1)
+        return media_path.split("/", 1)[0]
 
     @computed_field
     @property
     def item_id(self) -> str:
         """Return the provider."""
-        _, media_path = self.uri.split("://")
-        return media_path.split("/")[-1]
+        # Everything after the media type: some providers use item IDs that
+        # contain "/" themselves, e.g. Plex "/library/metadata/79069".
+        _, media_path = self.uri.split("://", 1)
+        return media_path.split("/", 1)[1]
 
 
 class ControllerPlayer(BaseModel, arbitrary_types_allowed=True):
