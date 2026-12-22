@@ -378,6 +378,16 @@ The WebSocket commands below can be used by custom cards/integrations along with
 | `config_entry_id` | str  | No       | n/a     | Config entry ID for the Mass Queue instance. One of `config_entry_id` or `entity_id` must be passed.  |
 | `entity_id`       | str  | No       | n/a     | Entity ID for a Music Assistant media player. One of `config_entry_id` or `entity_id` must be passed. |
 
+`mass_queue/get_image_palette`: Returns the image palette for a media URI
+
+| Parameter         | Type | Required | Default |  Description                                                                                          |
+|-------------------|------|----------|---------|-------------------------------------------------------------------------------------------------------|
+| `type`            | str  | Yes      | n/a     | Must be `mass_queue/get_queue_info`                                                                   |
+| `config_entry_id` | str  | No       | n/a     | Config entry ID for the Mass Queue instance. One of `config_entry_id` or `entity_id` must be passed.  |
+| `entity_id`       | str  | No       | n/a     | Entity ID for a Music Assistant media player. One of `config_entry_id` or `entity_id` must be passed. |
+| `media_uri`       | str  | Yes      | n/a     | URI for the media item to grab image for.                                                             |
+
+
 **Note:** Setting `force_download` to true guarantees the image returned will be a b64 encoded image instead of a URL. However, if the user has enabled the `download_local` option in their integration options, the return value will always be an encoded image for all local media, even if `force_download` is false.
 
 ## Media Proxy API Endpoint
