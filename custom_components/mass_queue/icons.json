@@ -16,6 +16,7 @@
     "get_similar_artists": { "service": "mdi:account-search"},
     "get_similar_tracks": { "service": "mdi:file-find"},
     "get_queue_items": { "service": "mdi:playlist-music" },
+    "get_track_lyrics": { "service": "mdi:playlist-edit" },
     "move_queue_item_down": { "service": "mdi:arrow-down" },
     "move_queue_item_next": { "service": "mdi:arrow-collapse-up" },
     "move_queue_item_up": { "service": "mdi:arrow-up" },

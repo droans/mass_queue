@@ -324,7 +324,14 @@ You must be **VERY** careful if you are using this action. You should **NOT** re
 | `uri`             | str  | Yes      | n/a     | The URI for the track                                                                                                    |
 | `image_size`      | str  | No       | default | Resize the media images to the selected value. Must be one of `default`, `80px`, `160px`, `256px`, `512px`, or `1024px`. |
 
+`mass_queue.get_track_lyrics`: Returns the lyrics for a track
 
+| Parameter         | Type | Required | Default | Description                                                                       |
+|-------------------|------|----------|---------|-----------------------------------------------------------------------------------|
+| `config_entry_id` | str  | No       | None    | The ID of the used `mass_queue` integration                                       |
+| `uri`             | str  | Yes      | n/a     | The URI for the track                                                             |
+| `username`        | str  | No       | n/a     | Music Assistant username to use for the request.                                  |
+| `lyrics_type`     | str  | No       | default | The source of lyrics to return. Must be one of `default`, `lrc_lyrics`, or `all`. |
 
 ## New Websocket Commands:
 

@@ -1,7 +1,9 @@
 """Utilities related to media items."""
 
+import logging
 from typing import TYPE_CHECKING, cast
 
+from music_assistant_models.errors import InvalidProviderURI, MediaNotFoundError, MusicAssistantError
 from music_assistant_models.media_items import (
     Album,
     Audiobook,
@@ -12,7 +14,8 @@ from music_assistant_models.media_items import (
     Track,
 )
 
-from custom_components.mass_queue.const import ATTR_POSITION, ImageSize
+from custom_components.mass_queue.const import ATTR_POSITION, ImageSize, LyricsType
+from custom_components.mass_queue.util.models.mass_queue import MediaURI, TrackLyrics
 
 from .images import get_image_url_or_proxy
 from .models.media_item import PlaylistItem, PodcastEpisodeItem, QueueItemRecord, TrackItem
@@ -22,6 +25,8 @@ if TYPE_CHECKING:
 
     from music_assistant_client import MusicAssistantClient
     from music_assistant_models.queue_item import QueueItem
+
+logger = logging.getLogger(__name__)
 
 
 def process_playlist_items(
@@ -260,3 +265,56 @@ def get_media_album_name(media_item: PlayableMediaItemType | None) -> str:
     if not album:
         return ""
     return album.name
+
+
+async def get_track_from_uri(
+    client: MusicAssistantClient,
+    media_uri: MediaURI,
+    username: str | None = None,
+) -> Track | None:
+    """Get the track for a media URI."""
+    try:
+        track = await client.music.get_track(
+            item_id=media_uri.item_id,
+            provider_instance_id_or_domain=media_uri.provider,
+            user=username,
+        )
+    except MediaNotFoundError:
+        return None
+    except MusicAssistantError:
+        msg = f"Could not get media image for URI {media_uri}: No controller for media type"
+        logger.info(msg)
+        return None
+    except InvalidProviderURI:
+        msg = f"Could not get media image for URI {media_uri}: URI is invalid."
+        logger.info(msg)
+        return None
+    return track
+
+
+async def get_lyrics_for_media_uri(
+    client: MusicAssistantClient,
+    track_uri: MediaURI,
+    lyrics_type: LyricsType,
+    username: str | None = None,
+) -> TrackLyrics:
+    """Get the lyrics for a media item."""
+    track = await get_track_from_uri(client=client, media_uri=track_uri)
+    if not track:
+        return TrackLyrics()
+    return await get_lyrics_for_track(client=client, track=track, lyrics_type=lyrics_type, username=username)
+
+
+async def get_lyrics_for_track(
+    client: MusicAssistantClient,
+    track: Track,
+    lyrics_type: LyricsType,
+    username: str | None = None,
+) -> TrackLyrics:
+    """Get the lyrics for a media item."""
+    lyrics, lrc_lyrics = await client.metadata.get_track_lyrics(track=track, user=username)
+    if lyrics_type == LyricsType.DEFAULT:
+        return TrackLyrics(lyrics=lyrics)
+    if lyrics_type == LyricsType.LRC_LYRICS:
+        return TrackLyrics(lrc_lyrics=lrc_lyrics)
+    return TrackLyrics(lyrics=lyrics, lrc_lyrics=lrc_lyrics)

@@ -146,6 +146,15 @@ tracks: list[TrackItem]
 ```
 </details>
 
+<details id="mass_queue-get_track_lyrics">
+<summary>`mass_queue.get_track_lyrics`</summary>
+
+```yaml
+lyrics: str | None
+lrc_lyrics: str | None
+parsed_lyrics: dict[float, str] | None
+```
+</details>
 
 ## Websocket Response Schemas
 

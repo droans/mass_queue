@@ -22,15 +22,17 @@ from .const import (
     DEFAULT_QUEUE_ITEMS_OFFSET,
     DYNAMIC_PLAYLIST_PROVIDER_ID,
     ImageSize,
+    LyricsType,
 )
 from .controller import MassQueueController
 from .util.images import get_image, resize_queue_images
 from .util.media_items import (
+    get_lyrics_for_media_uri,
     process_playlist_items,
     process_podcast_episodes,
     process_track_items,
 )
-from .util.models.mass_queue import MediaURI, generate_media_uri
+from .util.models.mass_queue import MediaURI, TrackLyrics, generate_media_uri
 from .util.models.media_item import (
     RecommendationItem,
     RecommendationList,
@@ -765,6 +767,22 @@ class MassQueueActions:
         item_id = discovered_mapping.item_id
         media_type = initial_uri.media_type
         return generate_media_uri(provider=provider, media_type=media_type, item_id=item_id)
+
+    async def get_lyrics_for_track_uri(
+        self,
+        *,
+        track_uri: str,
+        lyrics_type: LyricsType = LyricsType.DEFAULT,
+        username: str | None = None,
+    ) -> TrackLyrics:
+        """Get the lyrics for a track."""
+        uri = await self.get_proper_provider_uri(uri=track_uri)
+        return await get_lyrics_for_media_uri(
+            client=self._client,
+            track_uri=uri,
+            lyrics_type=lyrics_type,
+            username=username,
+        )
 
 
 @callback
