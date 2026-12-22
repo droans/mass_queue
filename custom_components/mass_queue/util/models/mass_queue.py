@@ -1,5 +1,7 @@
 """Models for Mass Queue controllers and components."""
 
+import re
+
 from music_assistant_models.enums import PlayerFeature, PlayerType  # noqa: TC002
 from music_assistant_models.player import Player  # noqa: TC002
 from music_assistant_models.player_queue import PlayerQueue  # noqa: TC002
@@ -7,6 +9,8 @@ from music_assistant_models.queue_item import QueueItem  # noqa: TC002
 from pydantic import BaseModel, computed_field
 
 from .media_item import QueueItemRecord  # noqa: TC001
+
+LRC_LYRIC_REGEX = r"^\[(?P<min>\d{2}):(?P<sec>\d{2}(?:\.\d{2})?)\] ?(?P<lrc>.*)"
 
 
 class PlayerUpdatedDetails(BaseModel):
@@ -164,3 +168,61 @@ class ProxiedImage(BaseModel):
     content_type: str
     content_length: int
     body: bytes
+
+
+class ImagePalette(BaseModel):
+    """Model for the color palette of a media image."""
+
+    primary: tuple[int, int, int] | None = None
+    accent: tuple[int, int, int] | None = None
+    background_dark: tuple[int, int, int] | None = None
+    on_dark: tuple[int, int, int] | None = None
+    background_light: tuple[int, int, int] | None = None
+    on_light: tuple[int, int, int] | None = None
+
+
+class TrackLyrics(BaseModel):
+    """Model for track lyrics."""
+
+    lyrics: str | None = None
+    lrc_lyrics: str | None = None
+
+    @computed_field
+    @property
+    def parsed_lrc_lyrics(self) -> dict[float, str] | None:
+        """Get the parsed LRC lyrics."""
+        if not self.lrc_lyrics:
+            return None
+        return parse_lrc_lyrics(self.lrc_lyrics)
+
+
+def parse_lrc_lyrics(lyrics: str) -> dict[float, str]:
+    """Parse LRC lyrics into a dictionary of {time: lyrics}."""
+    regex = re.compile(LRC_LYRIC_REGEX)
+
+    def _parse_lrc_lyric(lyric: str) -> tuple[float, str] | None:
+        """Attempt to parse a single LRC lyric line."""
+        matches = regex.match(lyric)
+        if not matches:
+            return None
+        match_dict = matches.groupdict()
+        minutes = match_dict.get("min")
+        seconds = match_dict.get("sec")
+        lyrics = match_dict.get("lrc")
+        if not isinstance(minutes, str) or not isinstance(seconds, str):
+            return None
+        try:
+            minutes_int = int(minutes)
+            seconds_float = float(seconds)
+        except ValueError, TypeError:
+            return None
+        time_ts = minutes_int + seconds_float
+        return (time_ts, lyrics or "")
+
+    split_lyrics = lyrics.split("\n")
+    result: dict[float, str] = {}
+    for lyric in split_lyrics:
+        parsed = _parse_lrc_lyric(lyric)
+        if parsed:
+            result[parsed[0]] = parsed[1]
+    return result

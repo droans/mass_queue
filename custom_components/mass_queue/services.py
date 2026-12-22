@@ -12,6 +12,7 @@ from .const import (
     ATTR_LIMIT,
     ATTR_LIMIT_AFTER,
     ATTR_LIMIT_BEFORE,
+    ATTR_LYRICS_TYPE,
     ATTR_OFFSET,
     ATTR_PLAYLIST_ID,
     ATTR_POSITIONS_TO_REMOVE,
@@ -41,6 +42,7 @@ from .const import (
     SERVICE_GET_RECOMMENDATIONS,
     SERVICE_GET_SIMILAR_ARTISTS,
     SERVICE_GET_SIMILAR_TRACKS,
+    SERVICE_GET_TRACK_LYRICS,
     SERVICE_MOVE_QUEUE_ITEM_DOWN,
     SERVICE_MOVE_QUEUE_ITEM_NEXT,
     SERVICE_MOVE_QUEUE_ITEM_UP,
@@ -51,6 +53,7 @@ from .const import (
     SERVICE_SET_GROUP_VOLUME,
     SERVICE_SKIP,
     SERVICE_UNFAVORITE_CURRENT_ITEM,
+    LyricsType,
 )
 from .schemas import (
     GET_RECOMMENDATIONS_SERVICE_SCHEMA,
@@ -58,6 +61,7 @@ from .schemas import (
     QUEUE_ITEMS_SERVICE_SCHEMA,
     REMOVE_PLAYLIST_TRACKS_SERVICE_SCHEMA,
     SEND_COMMAND_SERVICE_SCHEMA,
+    SERVICE_SCHEMA_GET_TRACK_LYRICS,
     SERVICE_SCHEMA_PLAYER_ONLY,
     SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
     SERVICE_SCHEMA_URI_WITH_CONFIG,
@@ -281,6 +285,13 @@ def register_actions(hass) -> None:
         SERVICE_GET_DYNAMIC_PLAYLIST_TRACKS,
         get_dynamic_playlist_tracks,
         schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_TRACK_LYRICS,
+        get_track_lyrics,
+        schema=SERVICE_SCHEMA_GET_TRACK_LYRICS,
         supports_response=SupportsResponse.ONLY,
     )
 
@@ -618,3 +629,23 @@ async def clear_queue_from_here(call: ServiceCall) -> None:
     username = call.data.get(ATTR_USERNAME)
     actions = get_actions_controller(entity_id=entity_id)
     await actions.clear_queue_from_here(entity_id=entity_id, username=username)
+
+
+async def get_track_lyrics(call: ServiceCall) -> dict:
+    """Get the lyrics for a track."""
+    config_entry_id = ensure_config_entry_id(call)
+    uri = ensure_uri(call)
+    username = call.data.get(ATTR_USERNAME)
+    lyrics_type = call.data.get(ATTR_LYRICS_TYPE)
+    lyric_types = {
+        "default": LyricsType.DEFAULT,
+        "lrc_lyrics": LyricsType.LRC_LYRICS,
+        "all": LyricsType.ALL,
+    }
+    used_lyrics_type = lyric_types.get(lyrics_type) if lyrics_type else LyricsType.DEFAULT
+    if not used_lyrics_type:
+        msg = f"Cannot find lyrics type for {lyrics_type}"
+        raise ServiceValidationError(msg)
+    actions = get_actions_controller(config_entry_id=config_entry_id)
+    result = await actions.get_lyrics_for_track_uri(track_uri=uri, lyrics_type=used_lyrics_type, username=username)
+    return result.model_dump()

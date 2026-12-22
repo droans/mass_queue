@@ -15,6 +15,7 @@ from .const import (
     ATTR_LIMIT_AFTER,
     ATTR_LIMIT_BEFORE,
     ATTR_LOCAL_IMAGE_ENCODED,
+    ATTR_LYRICS_TYPE,
     ATTR_MEDIA_ALBUM_NAME,
     ATTR_MEDIA_ARTIST,
     ATTR_MEDIA_CONTENT_ID,
@@ -30,6 +31,7 @@ from .const import (
     ATTR_QUEUE_ITEMS,
     ATTR_SKIP_SECONDS,
     ATTR_URI,
+    ATTR_USER,
     ATTR_VOLUME_LEVEL,
 )
 
@@ -67,6 +69,14 @@ SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE = vol.Schema(
         vol.Required(ATTR_CONFIG_ENTRY_ID): str,
         vol.Required(ATTR_URI): str,
         vol.Optional(ATTR_IMAGE_SIZE): str,
+    },
+)
+SERVICE_SCHEMA_GET_TRACK_LYRICS = vol.Schema(
+    {
+        vol.Required(ATTR_CONFIG_ENTRY_ID): str,
+        vol.Required(ATTR_URI): str,
+        vol.Optional(ATTR_LYRICS_TYPE): str,
+        vol.Optional(ATTR_USER): str,
     },
 )
 
@@ -150,5 +160,3 @@ SERVICE_SCHEMA_ENABLED_WITH_PLAYER = vol.Schema(
         vol.Required(ATTR_ENABLED): bool,
     },
 )
-
-"""Component response schemas."""

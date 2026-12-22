@@ -796,3 +796,38 @@ get_dynamic_playlist_tracks:
               value: 512px
             - label: '1024px x 1024px'
               value: 1024px
+get_track_lyrics:
+  fields:
+    config_entry_id:
+      name: Config Entry ID
+      required: true
+      selector:
+        config_entry:
+          integration: mass_queue
+    uri:
+      name: Artist URI
+      description: URI for the artist
+      selector:
+        text:
+      example: "library://artist/12"
+      required: true
+    username:
+      name: "Username"
+      required: false
+      example: "john"
+      selector:
+        text:
+    lyrics_type:
+      name: Lyrics Type
+      description: The type of lyrics to return
+      example: "default"
+      default: "default"
+      selector:
+        select:
+          options:
+            - label: Default
+              value: "default"
+            - label: LRC Lyrics
+              value: "lrc_lyrics"
+            - label: All
+              value: "all"

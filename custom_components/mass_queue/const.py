@@ -58,6 +58,7 @@ SERVICE_GET_PODCAST_EPISODES = "get_podcast_episodes"
 # Other Media Services
 SERVICE_GET_RECOMMENDATIONS = "get_recommendations"
 SERVICE_GET_SIMILAR_TRACKS = "get_similar_tracks"
+SERVICE_GET_TRACK_LYRICS = "get_track_lyrics"
 
 # Other Music Assistant Services
 SERVICE_SEND_COMMAND = "send_command"
@@ -104,6 +105,7 @@ ATTR_TYPE = "type"
 ATTR_USERNAME = "username"
 ATTR_TOKEN = "token"  # noqa: S105
 ATTR_IMAGE_SIZE = "image_size"
+ATTR_LYRICS_TYPE = "lyrics_type"
 
 WS_GET_INFO = "mass_queue/get_info"
 WS_GET_QUEUE_INFO = "mass_queue/get_queue_info"
@@ -149,3 +151,11 @@ IMAGE_SIZES_PX: dict[ImageSizeString, ImageSize] = {
     "512px": 512,
     "1024px": 1024,
 }
+
+
+class LyricsType(StrEnum):
+    """Types for lyrics."""
+
+    DEFAULT = "default"
+    LRC_LYRICS = "lrc_lyrics"
+    ALL = "all"
