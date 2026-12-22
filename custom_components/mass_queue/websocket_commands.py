@@ -1,7 +1,8 @@
 """Mass Queue Websocket commands."""
 
 import logging
-from typing import TYPE_CHECKING
+import typing
+from typing import TYPE_CHECKING, Literal
 
 import probatio
 from homeassistant.components import websocket_api
@@ -17,18 +18,21 @@ from .const import (
     ATTR_USERNAME,
     WS_GET_ACCESS_TOKEN,
     WS_GET_IMAGE,
+    WS_GET_IMAGE_PALETTE,
     WS_GET_INFO,
     WS_GET_QUEUE_INFO,
     WS_GET_USER_INFO,
 )
 from .util.conf_entries import get_mass_queue_config_entry, get_mass_queue_entry_for_entity
-from .util.images import get_image, get_local_image
+from .util.images import get_image, get_image_palette_for_media_uri, get_local_image
 from .util.information import get_entity_info, get_queue_info, get_user_info
 from .util.integration import get_actions_controller
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
+
+    from custom_components.mass_queue.util.models.mass_queue import ImagePalette
 
 logger = logging.getLogger(__name__)
 
@@ -214,3 +218,47 @@ def ensure_entity_id_or_config_entry_id_for_mass_queue(
         return get_mass_queue_entry_for_entity(entity_id=entity_id)
     msg = "No config entry and/or entity ID received!"
     raise ServiceValidationError(msg)
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(ATTR_TYPE): WS_GET_IMAGE_PALETTE,
+        probatio.Optional(ATTR_CONFIG_ENTRY_ID): str,
+        probatio.Optional(ATTR_ENTITY_ID): str,
+        probatio.Required(ATTR_MEDIA_URI): str,
+    },
+)
+@websocket_api.async_response
+async def api_get_image_palette(
+    _hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict,
+) -> None:
+    """Retrieves and optionally returns them as b64 encoded."""
+    config_entry_id = msg.get(ATTR_CONFIG_ENTRY_ID)
+    entity_id = msg.get(ATTR_ENTITY_ID)
+    if entity_id:
+        actions = get_actions_controller(entity_id=entity_id)
+    elif config_entry_id:
+        actions = get_actions_controller(config_entry_id=config_entry_id)
+    else:
+        log = "No config entry and/or entity ID received!"
+        raise ServiceValidationError(log)
+
+    media_uri = msg.get(ATTR_MEDIA_URI)
+    if not media_uri:
+        log = "No media URI received!"
+        raise ServiceValidationError(log)
+    palette = await get_image_palette_for_media_uri(client=actions._client, media_uri=media_uri)
+    all_set = _test_palette_set(palette)
+    connection.send_result(msg["id"], {"status": all_set, "palette": palette.model_dump()})
+
+
+Palettes = Literal["primary", "accent", "background_dark", "background_light", "on_dark", "on_light"]
+ALL_PALETTES = list(typing.get_args(Palettes))
+
+
+def _test_palette_set(palette: ImagePalette, *, require_palettes: list[Palettes] = ALL_PALETTES) -> bool:
+    """Tests if the palette items in `require_palettes` have been set."""
+    dumped = palette.model_dump()
+    return all(dumped[palette_item] is not None for palette_item in require_palettes)
