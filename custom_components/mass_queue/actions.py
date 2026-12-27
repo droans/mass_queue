@@ -426,6 +426,14 @@ class MassQueueActions:
             provider_instance_id_or_domain=provider,
             user=username,
         )
+        uri = MediaURI(uri=artist_uri)
+        if not resp and uri.provider == "library":
+            # Some providers, such as Plex, return no artist tracks. Ask the library.
+            resp = await self._client.music.get_artist_tracks(
+                item_id=uri.item_id,
+                provider_instance_id_or_domain=uri.provider,
+                user=username,
+            )
         image_size = ensure_image_size(image_size) if image_size else None
         return process_track_items(
             mass_client=self._client,
