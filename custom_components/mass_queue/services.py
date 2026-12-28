@@ -56,17 +56,36 @@ from .const import (
     LyricsType,
 )
 from .schemas import (
-    GET_RECOMMENDATIONS_SERVICE_SCHEMA,
-    PLAYER_SKIP_SERVICE_SCHEMA,
-    QUEUE_ITEMS_SERVICE_SCHEMA,
-    REMOVE_PLAYLIST_TRACKS_SERVICE_SCHEMA,
-    SEND_COMMAND_SERVICE_SCHEMA,
-    SERVICE_SCHEMA_GET_TRACK_LYRICS,
-    SERVICE_SCHEMA_PLAYER_ONLY,
-    SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
-    SERVICE_SCHEMA_URI_WITH_CONFIG,
-    SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
-    SET_GROUP_VOLUME_SERVICE_SCHEMA,
+    SCHEMA_ACTION_CLEAR_QUEUE_FROM_HERE,
+    SCHEMA_ACTION_GET_ALBUM,
+    SCHEMA_ACTION_GET_ALBUM_TRACKS,
+    SCHEMA_ACTION_GET_ARTIST,
+    SCHEMA_ACTION_GET_ARTIST_ALBUMS,
+    SCHEMA_ACTION_GET_ARTIST_TOP_ALBUMS,
+    SCHEMA_ACTION_GET_ARTIST_TOP_TRACKS,
+    SCHEMA_ACTION_GET_ARTIST_TRACKS,
+    SCHEMA_ACTION_GET_DYNAMIC_PLAYLIST,
+    SCHEMA_ACTION_GET_DYNAMIC_PLAYLIST_TRACKS,
+    SCHEMA_ACTION_GET_GROUP_VOLUME,
+    SCHEMA_ACTION_GET_PLAYLIST,
+    SCHEMA_ACTION_GET_PLAYLIST_TRACKS,
+    SCHEMA_ACTION_GET_PODCAST,
+    SCHEMA_ACTION_GET_PODCAST_EPISODES,
+    SCHEMA_ACTION_GET_QUEUE_ITEMS,
+    SCHEMA_ACTION_GET_RECOMMENDATIONS,
+    SCHEMA_ACTION_GET_SIMILAR_ARTISTS,
+    SCHEMA_ACTION_GET_SIMILAR_TRACKS,
+    SCHEMA_ACTION_GET_TRACK_LYRICS,
+    SCHEMA_ACTION_MOVE_QUEUE_ITEM_DOWN,
+    SCHEMA_ACTION_MOVE_QUEUE_ITEM_NEXT,
+    SCHEMA_ACTION_MOVE_QUEUE_ITEM_UP,
+    SCHEMA_ACTION_PLAY_QUEUE_ITEM,
+    SCHEMA_ACTION_REMOVE_PLAYLIST_TRACKS,
+    SCHEMA_ACTION_REMOVE_QUEUE_ITEM,
+    SCHEMA_ACTION_SEND_COMMAND,
+    SCHEMA_ACTION_SET_GROUP_VOLUME,
+    SCHEMA_ACTION_SKIP,
+    SCHEMA_ACTION_UNFAVORITE_CURRENT_ITEM,
 )
 from .util.integration import get_actions_controller
 from .util.validation import (
@@ -86,35 +105,35 @@ def register_actions(hass) -> None:
         DOMAIN,
         SERVICE_GET_QUEUE_ITEMS,
         get_queue_items,
-        schema=QUEUE_ITEMS_SERVICE_SCHEMA,
+        schema=SCHEMA_ACTION_GET_QUEUE_ITEMS,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_REMOVE_QUEUE_ITEM,
         remove_queue_item,
-        schema=SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
+        schema=SCHEMA_ACTION_REMOVE_QUEUE_ITEM,
         supports_response=SupportsResponse.NONE,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_MOVE_QUEUE_ITEM_DOWN,
         move_queue_item_down,
-        schema=SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
+        schema=SCHEMA_ACTION_MOVE_QUEUE_ITEM_DOWN,
         supports_response=SupportsResponse.NONE,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_MOVE_QUEUE_ITEM_NEXT,
         move_queue_item_next,
-        schema=SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
+        schema=SCHEMA_ACTION_MOVE_QUEUE_ITEM_NEXT,
         supports_response=SupportsResponse.NONE,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_MOVE_QUEUE_ITEM_UP,
         move_queue_item_up,
-        schema=SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
+        schema=SCHEMA_ACTION_MOVE_QUEUE_ITEM_UP,
         supports_response=SupportsResponse.NONE,
     )
 
@@ -122,35 +141,35 @@ def register_actions(hass) -> None:
         DOMAIN,
         SERVICE_SKIP,
         skip,
-        schema=PLAYER_SKIP_SERVICE_SCHEMA,
+        schema=SCHEMA_ACTION_SKIP,
         supports_response=SupportsResponse.NONE,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_PLAY_QUEUE_ITEM,
         play_queue_item,
-        schema=SERVICE_SCHEMA_PLAYER_QUEUE_ITEM,
+        schema=SCHEMA_ACTION_PLAY_QUEUE_ITEM,
         supports_response=SupportsResponse.NONE,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_SEND_COMMAND,
         send_command,
-        schema=SEND_COMMAND_SERVICE_SCHEMA,
+        schema=SCHEMA_ACTION_SEND_COMMAND,
         supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_UNFAVORITE_CURRENT_ITEM,
         unfavorite_current_item,
-        schema=SERVICE_SCHEMA_PLAYER_ONLY,
+        schema=SCHEMA_ACTION_UNFAVORITE_CURRENT_ITEM,
         supports_response=SupportsResponse.NONE,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_RECOMMENDATIONS,
         get_recommendations,
-        schema=GET_RECOMMENDATIONS_SERVICE_SCHEMA,
+        schema=SCHEMA_ACTION_GET_RECOMMENDATIONS,
         supports_response=SupportsResponse.ONLY,
     )
 
@@ -158,140 +177,140 @@ def register_actions(hass) -> None:
         DOMAIN,
         SERVICE_GET_GROUP_VOLUME,
         get_group_volume,
-        schema=SERVICE_SCHEMA_PLAYER_ONLY,
+        schema=SCHEMA_ACTION_GET_GROUP_VOLUME,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_SET_GROUP_VOLUME,
         set_group_volume,
-        schema=SET_GROUP_VOLUME_SERVICE_SCHEMA,
+        schema=SCHEMA_ACTION_SET_GROUP_VOLUME,
         supports_response=SupportsResponse.NONE,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_PLAYLIST_TRACKS,
         get_playlist_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
+        schema=SCHEMA_ACTION_GET_PLAYLIST_TRACKS,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_ALBUM_TRACKS,
         get_album_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
+        schema=SCHEMA_ACTION_GET_ALBUM_TRACKS,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_ARTIST_TRACKS,
         get_artist_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
+        schema=SCHEMA_ACTION_GET_ARTIST_TRACKS,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_PODCAST_EPISODES,
         get_podcast_episodes,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
+        schema=SCHEMA_ACTION_GET_PODCAST_EPISODES,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_ALBUM,
         get_album_details,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SCHEMA_ACTION_GET_ALBUM,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_ARTIST,
         get_artist_details,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SCHEMA_ACTION_GET_ARTIST,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_PLAYLIST,
         get_playlist_details,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SCHEMA_ACTION_GET_PLAYLIST,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_PODCAST,
         get_podcast_details,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SCHEMA_ACTION_GET_PODCAST,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_SIMILAR_TRACKS,
         get_similar_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
+        schema=SCHEMA_ACTION_GET_SIMILAR_TRACKS,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_SIMILAR_ARTISTS,
         get_similar_artists,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SCHEMA_ACTION_GET_SIMILAR_ARTISTS,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_REMOVE_PLAYLIST_TRACKS,
         remove_playlist_tracks,
-        schema=REMOVE_PLAYLIST_TRACKS_SERVICE_SCHEMA,
+        schema=SCHEMA_ACTION_REMOVE_PLAYLIST_TRACKS,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_CLEAR_QUEUE_FROM_HERE,
         clear_queue_from_here,
-        schema=SERVICE_SCHEMA_PLAYER_ONLY,
+        schema=SCHEMA_ACTION_CLEAR_QUEUE_FROM_HERE,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_ARTIST_TOP_TRACKS,
         get_artist_top_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
+        schema=SCHEMA_ACTION_GET_ARTIST_TOP_TRACKS,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_ARTIST_TOP_ALBUMS,
         get_artist_top_albums,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SCHEMA_ACTION_GET_ARTIST_TOP_ALBUMS,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_ARTIST_ALBUMS,
         get_artist_albums,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SCHEMA_ACTION_GET_ARTIST_ALBUMS,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_DYNAMIC_PLAYLIST,
         get_dynamic_playlist,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG,
+        schema=SCHEMA_ACTION_GET_DYNAMIC_PLAYLIST,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_DYNAMIC_PLAYLIST_TRACKS,
         get_dynamic_playlist_tracks,
-        schema=SERVICE_SCHEMA_URI_WITH_CONFIG_AND_IMAGE_SIZE,
+        schema=SCHEMA_ACTION_GET_DYNAMIC_PLAYLIST_TRACKS,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_TRACK_LYRICS,
         get_track_lyrics,
-        schema=SERVICE_SCHEMA_GET_TRACK_LYRICS,
+        schema=SCHEMA_ACTION_GET_TRACK_LYRICS,
         supports_response=SupportsResponse.ONLY,
     )
 
