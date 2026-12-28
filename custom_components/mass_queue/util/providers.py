@@ -8,7 +8,8 @@ from music_assistant_models.media_items import ItemMapping
 
 from custom_components.mass_queue.const import SKIP_REMAP_PROVIDER_DOMAINS, RequireFunctions
 
-from .models.mass_queue import MediaURI, generate_media_uri
+from .media_items import generate_media_uri_with_domain
+from .models.mass_queue import MediaURIWithDomain, generate_media_uri
 
 if TYPE_CHECKING:
     from music_assistant_client import MusicAssistantClient
@@ -119,7 +120,7 @@ async def get_proper_provider_uri(
     *,
     client: MusicAssistantClient,
     uri: str,
-) -> MediaURI: ...
+) -> MediaURIWithDomain: ...
 
 
 @overload
@@ -128,11 +129,16 @@ async def get_proper_provider_uri(
     client: MusicAssistantClient,
     uri: str,
     raise_for_error: bool,
-) -> MediaURI | None: ...
+) -> MediaURIWithDomain | None: ...
 
 
 @overload
-async def get_proper_provider_uri(*, client: MusicAssistantClient, uri: str, raise_if_missing: bool) -> MediaURI: ...
+async def get_proper_provider_uri(
+    *,
+    client: MusicAssistantClient,
+    uri: str,
+    raise_if_missing: bool,
+) -> MediaURIWithDomain: ...
 
 
 @overload
@@ -142,7 +148,7 @@ async def get_proper_provider_uri(
     uri: str,
     raise_for_error: Literal[True],
     raise_if_missing: bool,
-) -> MediaURI: ...
+) -> MediaURIWithDomain: ...
 
 
 @overload
@@ -152,7 +158,7 @@ async def get_proper_provider_uri(
     uri: str,
     raise_for_error: bool,
     raise_if_missing: bool,
-) -> MediaURI | None: ...
+) -> MediaURIWithDomain | None: ...
 
 
 async def get_proper_provider_uri(
@@ -161,9 +167,13 @@ async def get_proper_provider_uri(
     uri: str,
     raise_for_error: bool = True,
     raise_if_missing: bool = False,
-) -> MediaURI | None:
+) -> MediaURIWithDomain | None:
     """Get the proper URI for a media item."""
-    initial_uri = MediaURI(uri=uri)
+    initial_uri = generate_media_uri_with_domain(
+        client=client,
+        uri=uri,
+        return_assumed_if_not_found=not raise_if_missing,
+    )
     try:
         media_item = await client.music.get_item_by_uri(uri=uri)
     except Exception as e:
@@ -185,7 +195,12 @@ async def get_proper_provider_uri(
     discovered_mapping = list(mappings)[0]
     if discovered_mapping.provider_domain == "filesystem_local":
         return initial_uri
-    provider = discovered_mapping.provider_instance
-    item_id = discovered_mapping.item_id
-    media_type = initial_uri.media_type
-    return generate_media_uri(provider=provider, media_type=media_type, item_id=item_id)
+    proper_uri = generate_media_uri(
+        provider=discovered_mapping.provider_instance,
+        media_type=media_item.media_type,
+        item_id=discovered_mapping.item_id,
+    )
+    return MediaURIWithDomain(
+        uri=proper_uri.uri,
+        domain=discovered_mapping.provider_domain,
+    )
