@@ -111,6 +111,7 @@ WS_GET_INFO = "mass_queue/get_info"
 WS_GET_QUEUE_INFO = "mass_queue/get_queue_info"
 WS_GET_USER_INFO = "mass_queue/get_user_info"
 WS_GET_IMAGE = "mass_queue/get_image"
+WS_GET_IMAGE_PALETTE = "mass_queue/get_image_palette"
 WS_GET_ACCESS_TOKEN = "mass_queue/get_access_token"  # noqa: S105
 
 CONF_DOWNLOAD_LOCAL = "download_local"

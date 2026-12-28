@@ -16,6 +16,7 @@ from music_assistant_models.enums import ImageType
 from music_assistant_models.errors import InvalidProviderURI, MediaNotFoundError, MusicAssistantError
 
 from custom_components.mass_queue.const import DOWNLOAD_IMAGE_TIMEOUT, ImageSize
+from custom_components.mass_queue.util.models.mass_queue import ImagePalette
 
 from .validation import ensure_image_size
 
@@ -233,3 +234,55 @@ async def get_media_image_url_for_media_uri(
         logger.info(msg)
         raise ServiceValidationError(msg) from e
     return get_image_url_for_media_item(client=client, media_item=media_item, size=size)
+
+
+async def get_image_for_media_uri(
+    client: MusicAssistantClient,
+    media_uri: str,
+    _type: ImageType = ImageType.THUMB,
+) -> MediaItemImage | None:
+    """Get the image for a media URI."""
+    try:
+        media_item = await client.music.get_item_by_uri(uri=media_uri)
+    except MediaNotFoundError:
+        return None
+    except MusicAssistantError as e:
+        msg = f"Could not get media image for URI {media_uri}: No controller for media type"
+        logger.info(msg)
+        raise ServiceValidationError(msg) from e
+    except InvalidProviderURI as e:
+        msg = f"Could not get media image for URI {media_uri}: URI is invalid."
+        logger.info(msg)
+        raise ServiceValidationError(msg) from e
+    return client.music.get_media_item_image(item=media_item, type=_type)
+
+
+async def get_image_palette_for_media_uri(
+    client: MusicAssistantClient,
+    media_uri: str,
+) -> ImagePalette:
+    """Retrieve the palette for a media image."""
+    image = await get_image_for_media_uri(client=client, media_uri=media_uri)
+    if not image:
+        return ImagePalette()
+    return await get_image_palette_for_media_image(client=client, media_image=image)
+
+
+async def get_image_palette_for_media_image(
+    client: MusicAssistantClient,
+    media_image: MediaItemImage,
+) -> ImagePalette:
+    """Retrieve the palette for a media image."""
+    if not media_image.proxy_id:
+        return ImagePalette()
+    palette = await client.metadata.get_image_palette(image_id=media_image.proxy_id)
+    if not palette:
+        return ImagePalette()
+    return ImagePalette(
+        primary=palette.primary,
+        accent=palette.accent,
+        background_dark=palette.background_dark,
+        background_light=palette.background_light,
+        on_dark=palette.on_dark,
+        on_light=palette.on_light,
+    )

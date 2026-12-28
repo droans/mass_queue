@@ -189,6 +189,15 @@ parsed_lyrics: dict[float, str] | None
 </details>
 
 
+<details id="mass-queue-get-image-palette">
+<summary>`mass_queue/get_image_palette`</summary>
+
+Returns `true` if all palettes for an image are set. Returns `false` if any of them are missing or an exception occurs.
+
+[GetImagePaletteResponse](#getimagepaletteresponse) | [FailedWebsocketResponse](#failedwebsocketresponse)
+</details>
+
+
 ## Models
 
 <details id="QueueItemRecord">
@@ -388,6 +397,15 @@ token: str
 ```
 </details>
 
+<details id="GetImagePaletteResponse">
+<summary>GetImagePaletteResponse</summary>
+
+```yaml
+status: Literal[True]
+palette: ImagePalette
+```
+</details>
+
 <details id="EntityInfoConnectionInformation">
 <summary>EntityInfoConnectionInformation</summary>
 
@@ -441,5 +459,18 @@ speech_enhancement: str | None = None
 ```yaml
 url: str | None
 websocket: str
+```
+</details>
+
+<details id="ImagePalette">
+<summary>ImagePalette</summary>
+
+```yaml
+primary: tuple[int, int, int] = (0,0,0)
+accent: tuple[int, int, int] = (0,0,0)
+background_dark: tuple[int, int, int] = (0,0,0)
+on_dark: tuple[int, int, int] = (0,0,0)
+background_light: tuple[int, int, int] = (0,0,0)
+on_light: tuple[int, int, int] = (0,0,0)
 ```
 </details>

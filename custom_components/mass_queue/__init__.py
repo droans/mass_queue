@@ -43,6 +43,7 @@ from .websocket_commands import (
     api_fetch_image,
     api_get_access_token,
     api_get_entity_info,
+    api_get_image_palette,
     api_get_queue_info,
     api_get_user_info,
 )
@@ -156,6 +157,7 @@ async def async_setup_entry(  # noqa: PLR0915
     logger.debug("Registering API endpoint")
     hass.http.register_view(MediaImageView(hass))
     websocket_api.async_register_command(hass, api_fetch_image)
+    websocket_api.async_register_command(hass, api_get_image_palette)
     websocket_api.async_register_command(hass, api_get_entity_info)
     websocket_api.async_register_command(hass, api_get_user_info)
     websocket_api.async_register_command(hass, api_get_queue_info)
