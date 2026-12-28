@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING, Literal, overload
 
 from homeassistant.exceptions import ServiceValidationError
+from music_assistant_models.errors import InvalidProviderID
 from music_assistant_models.media_items import ItemMapping
 
 from .models.mass_queue import MediaURI, generate_media_uri
@@ -25,7 +26,63 @@ def get_provider_features(
 
 
 @overload
-async def get_proper_provider_uri(*, client: MusicAssistantClient, uri: str) -> MediaURI: ...
+def provider_supports_features(
+    *,
+    client: MusicAssistantClient,
+    provider_instance_id_or_domain: str,
+    features: set[ProviderFeature],
+) -> bool: ...
+
+
+@overload
+def provider_supports_features(
+    *,
+    client: MusicAssistantClient,
+    provider_instance_id_or_domain: str,
+    features: set[ProviderFeature],
+    if_not_found: Literal["raise", "return_true", "return_false"],
+) -> bool: ...
+
+
+@overload
+def provider_supports_features(
+    *,
+    client: MusicAssistantClient,
+    provider_instance_id_or_domain: str,
+    features: set[ProviderFeature],
+    if_not_found: Literal["return_none"],
+) -> bool | None: ...
+
+
+def provider_supports_features(
+    *,
+    client: MusicAssistantClient,
+    provider_instance_id_or_domain: str,
+    features: set[ProviderFeature],
+    if_not_found: Literal["return_true", "return_false", "return_none", "raise"] = "raise",
+) -> bool | None:
+    """Return True/False if a provider supports the features listed."""
+    provider_features = get_provider_features(
+        client=client,
+        provider_instance_id_or_domain=provider_instance_id_or_domain,
+    )
+    if not provider_features:
+        if if_not_found == "raise":
+            msg = f"Could not find provider {provider_instance_id_or_domain}!"
+            raise InvalidProviderID(msg)
+        if if_not_found == "return_none":
+            return None
+        return if_not_found == "return_true"
+    missing_features = features - provider_features
+    return not missing_features
+
+
+@overload
+async def get_proper_provider_uri(
+    *,
+    client: MusicAssistantClient,
+    uri: str,
+) -> MediaURI: ...
 
 
 @overload
