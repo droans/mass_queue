@@ -9,7 +9,7 @@ from music_assistant_models.media_items import ItemMapping
 from custom_components.mass_queue.const import SKIP_REMAP_PROVIDER_DOMAINS, RequireFunctions
 
 from .media_items import generate_media_uri_with_domain
-from .models.mass_queue import MediaURIWithDomain, generate_media_uri
+from .models.mass_queue import MediaURIWithDomain
 
 if TYPE_CHECKING:
     from music_assistant_client import MusicAssistantClient
@@ -120,6 +120,9 @@ async def get_proper_provider_uri(
     *,
     client: MusicAssistantClient,
     uri: str,
+    require_features: set[ProviderFeature] | None = None,
+    require_functions: set[RequireFunctions] | None = None,
+    preferred_domain: str | None = None,
 ) -> MediaURIWithDomain: ...
 
 
@@ -129,6 +132,9 @@ async def get_proper_provider_uri(
     client: MusicAssistantClient,
     uri: str,
     raise_for_error: bool,
+    require_features: set[ProviderFeature] | None = None,
+    require_functions: set[RequireFunctions] | None = None,
+    preferred_domain: str | None = None,
 ) -> MediaURIWithDomain | None: ...
 
 
@@ -137,7 +143,10 @@ async def get_proper_provider_uri(
     *,
     client: MusicAssistantClient,
     uri: str,
+    require_features: set[ProviderFeature] | None = None,
+    require_functions: set[RequireFunctions] | None = None,
     raise_if_missing: bool,
+    preferred_domain: str | None = None,
 ) -> MediaURIWithDomain: ...
 
 
@@ -146,8 +155,11 @@ async def get_proper_provider_uri(
     *,
     client: MusicAssistantClient,
     uri: str,
+    require_features: set[ProviderFeature] | None = None,
+    require_functions: set[RequireFunctions] | None = None,
     raise_for_error: Literal[True],
     raise_if_missing: bool,
+    preferred_domain: str | None = None,
 ) -> MediaURIWithDomain: ...
 
 
@@ -156,8 +168,11 @@ async def get_proper_provider_uri(
     *,
     client: MusicAssistantClient,
     uri: str,
+    require_features: set[ProviderFeature] | None = None,
+    require_functions: set[RequireFunctions] | None = None,
     raise_for_error: bool,
     raise_if_missing: bool,
+    preferred_domain: str | None = None,
 ) -> MediaURIWithDomain | None: ...
 
 
@@ -165,8 +180,11 @@ async def get_proper_provider_uri(
     *,
     client: MusicAssistantClient,
     uri: str,
+    require_features: set[ProviderFeature] | None = None,
+    require_functions: set[RequireFunctions] | None = None,
     raise_for_error: bool = True,
     raise_if_missing: bool = False,
+    preferred_domain: str | None = None,
 ) -> MediaURIWithDomain | None:
     """Get the proper URI for a media item."""
     initial_uri = generate_media_uri_with_domain(
@@ -190,17 +208,31 @@ async def get_proper_provider_uri(
     if not mappings:
         if raise_if_missing:
             msg = f"Could not find any provider mappings for URI {uri}"
-            raise ServiceValidationError(msg)
+            raise InvalidProviderID(msg)
         return initial_uri
-    discovered_mapping = list(mappings)[0]
-    if discovered_mapping.provider_domain == "filesystem_local":
+    proper_mappings = [
+        mapping
+        for mapping in mappings
+        if check_provider_for_required_features_and_functions(
+            client=client,
+            provider_domain=mapping.provider_domain,
+            features=require_features,
+            functions=require_functions,
+        )
+    ]
+    if preferred_domain:
+        preferred_mappings = [mapping for mapping in mappings if mapping.provider_domain == preferred_domain]
+        if preferred_mappings:
+            return MediaURIWithDomain(
+                uri=uri,
+                domain=preferred_mappings[0].provider_domain,
+            )
+    if not proper_mappings:
+        if raise_if_missing:
+            msg = f"Could not find any acceptable mappings for URI {uri}!"
+            raise InvalidProviderID(msg)
         return initial_uri
-    proper_uri = generate_media_uri(
-        provider=discovered_mapping.provider_instance,
-        media_type=media_item.media_type,
-        item_id=discovered_mapping.item_id,
-    )
     return MediaURIWithDomain(
-        uri=proper_uri.uri,
-        domain=discovered_mapping.provider_domain,
+        uri=uri,
+        domain=proper_mappings[0].provider_domain,
     )

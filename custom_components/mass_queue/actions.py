@@ -25,6 +25,7 @@ from .const import (
     DYNAMIC_PLAYLIST_PROVIDER_ID,
     ImageSize,
     LyricsType,
+    RequireFunctions,
 )
 from .controller import MassQueueController
 from .util.images import get_image, resize_queue_images
@@ -391,6 +392,7 @@ class MassQueueActions:
         proper_uri = await get_proper_provider_uri(
             client=self._client,
             uri=album_uri,
+            require_functions={RequireFunctions.GET_ALBUM_TRACKS},
         )
         provider = proper_uri.provider
         item_id = proper_uri.item_id
@@ -424,6 +426,7 @@ class MassQueueActions:
         proper_uri = await get_proper_provider_uri(
             client=self._client,
             uri=artist_uri,
+            require_functions={RequireFunctions.GET_ARTIST_TRACKS},
         )
         provider = proper_uri.provider
         item_id = proper_uri.item_id
