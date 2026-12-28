@@ -79,6 +79,29 @@ def provider_supports_features(
     return not missing_features
 
 
+def check_provider_for_required_features_and_functions(
+    *,
+    client: MusicAssistantClient,
+    provider_domain: str,
+    features: set[ProviderFeature] | None = None,
+    functions: set[RequireFunctions] | None = None,
+    if_not_found: Literal["return_true", "return_false", "return_none", "raise"] = "raise",
+) -> bool | None:
+    """Test if a provider supports all the features and functions."""
+    supports_features = (
+        provider_supports_features(
+            client=client,
+            provider_instance_id_or_domain=provider_domain,
+            features=features,
+            if_not_found=if_not_found,
+        )
+        if features
+        else True
+    )
+    supports_functions = provider_supports_functions(domain=provider_domain, functions=functions) if functions else True
+    return supports_features and supports_functions
+
+
 def provider_supports_functions(
     *,
     domain: str,
