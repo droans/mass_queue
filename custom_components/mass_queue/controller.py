@@ -239,6 +239,27 @@ class QueuesController:
         msg = f"Subscribing to event: {EventType.QUEUE_UPDATED}."
         logger.debug(msg)
         self._client.subscribe(self.on_queue_updated_event, EventType.QUEUE_UPDATED)
+        self._client.subscribe(self.on_queue_items_updated_event, EventType.QUEUE_ITEMS_UPDATED)
+
+    async def on_queue_items_updated_event(self, event: MassEvent) -> None:
+        """Callback when queue items are updated.
+
+        As false alarms are relatively rare, this callback always refreshes the queue.
+        """
+        event_type = event.event
+        event_object_id = event.object_id
+        event_data = event.data
+        updated_queue_data = PlayerQueue.from_dict(event_data)
+        queue_id = updated_queue_data.queue_id
+        msg = f"Got updated queue items event for {queue_id}."
+        logger.debug(msg)
+        await self.update_player_queue(queue_id=queue_id, update_queue_data=True, update_queue_items=True)
+        data = {
+            "type": event_type,
+            "object_id": event_object_id,
+            "data": event_data,
+        }
+        self.send_ha_event(event_data=data)
 
     async def on_queue_updated_event(self, event: MassEvent) -> None:
         """Callback when a queue is updated."""
@@ -263,7 +284,7 @@ class QueuesController:
             await self.update_player_queue(
                 queue_id=queue_id,
                 update_queue_data=True,
-                update_queue_items=queue_update.items,
+                update_queue_items=queue_update.items or queue_update.queue_item_id,
             )
             logger.debug("Firing event on HA bus.")
             data = {
@@ -382,7 +403,8 @@ def get_queue_update_details(
     """Determine if a queue items updated event should fire an HA event."""
     if not current_player_queue or not updated_player_queue:
         return QueueUpdatedDetails()
-    items_changed = current_player_queue.items != updated_player_queue.items
+    item_count_changed = current_player_queue.items != updated_player_queue.items
+
     index_changed = current_player_queue.current_index != updated_player_queue.current_index
     current_queue_item_id = (
         current_player_queue.current_item.queue_item_id if current_player_queue.current_item else None
@@ -393,7 +415,7 @@ def get_queue_update_details(
     queue_item_id_changed = current_queue_item_id != updated_queue_item_id
 
     return QueueUpdatedDetails(
-        items=items_changed,
+        items=item_count_changed,
         index=index_changed,
         queue_item_id=queue_item_id_changed,
     )
