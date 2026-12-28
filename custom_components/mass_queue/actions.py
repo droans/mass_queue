@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, Literal, overload
 
 from homeassistant.core import callback
 from homeassistant.exceptions import ServiceValidationError
-from music_assistant_models.enums import ImageType, MediaType, ProviderFeature
+from music_assistant_models.enums import ImageType, MediaType
 from music_assistant_models.media_items import (
     Album,
     Artist,
@@ -729,18 +729,6 @@ class MassQueueActions:
             lyrics_type=lyrics_type,
             username=username,
         )
-
-
-def get_provider_features(
-    *,
-    client: MusicAssistantClient,
-    provider_instance_id_or_domain: str,
-) -> set[ProviderFeature] | None:
-    """Get the supported features for a provider."""
-    provider = client.get_provider(provider_instance_or_domain=provider_instance_id_or_domain, return_unavailable=True)
-    if not provider:
-        return None
-    return provider.supported_features
 
 
 @callback

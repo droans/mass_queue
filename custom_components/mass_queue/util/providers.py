@@ -9,6 +9,19 @@ from .models.mass_queue import MediaURI, generate_media_uri
 
 if TYPE_CHECKING:
     from music_assistant_client import MusicAssistantClient
+    from music_assistant_models.enums import ProviderFeature
+
+
+def get_provider_features(
+    *,
+    client: MusicAssistantClient,
+    provider_instance_id_or_domain: str,
+) -> set[ProviderFeature] | None:
+    """Get the supported features for a provider."""
+    provider = client.get_provider(provider_instance_or_domain=provider_instance_id_or_domain, return_unavailable=True)
+    if not provider:
+        return None
+    return provider.supported_features
 
 
 @overload
