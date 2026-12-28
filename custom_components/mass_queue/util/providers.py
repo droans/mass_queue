@@ -6,6 +6,8 @@ from homeassistant.exceptions import ServiceValidationError
 from music_assistant_models.errors import InvalidProviderID
 from music_assistant_models.media_items import ItemMapping
 
+from custom_components.mass_queue.const import SKIP_REMAP_PROVIDER_DOMAINS, RequireFunctions
+
 from .models.mass_queue import MediaURI, generate_media_uri
 
 if TYPE_CHECKING:
@@ -75,6 +77,18 @@ def provider_supports_features(
         return if_not_found == "return_true"
     missing_features = features - provider_features
     return not missing_features
+
+
+def provider_supports_functions(
+    *,
+    domain: str,
+    functions: set[RequireFunctions],
+) -> bool:
+    """Return True/False if a provider supports the functions listed."""
+    if domain not in SKIP_REMAP_PROVIDER_DOMAINS:
+        return True
+    provider_skip_functions = SKIP_REMAP_PROVIDER_DOMAINS[domain]
+    return functions - provider_skip_functions == functions
 
 
 @overload

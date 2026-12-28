@@ -160,3 +160,16 @@ class LyricsType(StrEnum):
     DEFAULT = "default"
     LRC_LYRICS = "lrc_lyrics"
     ALL = "all"
+
+
+# Provider domains below will cause issues when remapping.
+class RequireFunctions(StrEnum):
+    """Functions which may require skipping a remap."""
+
+    GET_ALBUM_TRACKS = "get_album_tracks"
+    GET_ARTIST_TRACKS = "get_artist_tracks"
+
+
+SKIP_REMAP_PROVIDER_DOMAINS: dict[str, set[RequireFunctions]] = {
+    "plex": {RequireFunctions.GET_ALBUM_TRACKS, RequireFunctions.GET_ARTIST_TRACKS},
+}
