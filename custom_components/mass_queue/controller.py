@@ -255,6 +255,8 @@ class QueuesController:
             await self.add_queue_async(queue_id=queue_id, update_existing=True)
 
         queue_update = get_queue_update_details(current_queue_data, updated_queue_data)
+        msg = f"Queue Update: Items: {queue_update.items}, Index: {queue_update.index}, Item ID: {queue_update.queue_item_id}, Any: {queue_update.any}"
+        logger.debug(msg)
         if queue_update.any:
             msg = f"Updating {queue_id}"
             logger.debug(msg)
@@ -286,18 +288,22 @@ class QueuesController:
         """Update the data for a player queue."""
         queue = self.get_queue(queue_id=queue_id)
         if not queue:
+            msg = f"Cannot update Queue ID {queue_id} - queue doesn't exist!"
             if not create_new:
-                msg = f"Cannot update Queue ID {queue_id} - queue doesn't exist!"
                 raise IntegrationError(msg)
+            logger.debug(msg)
             await self.add_queue_async(queue_id=queue_id, update_existing=True)
             return
         msg = f"Updating queue {queue_id} (update queue data: {update_queue_data}, update queue items: {update_queue_items})"
+        logger.debug(msg)
         if update_queue_data:
             queue.queue_data = self.get_queue_data(queue_id=queue_id)
         if update_queue_items:
             conf_entry_id = self._config_entry.entry_id
             token = self._config_entry.runtime_data.token
             queue.queue_items = await self.get_queue_items(queue_id=queue_id)
+            msg = f"Updated queue items with len {len(queue.queue_items)}"
+            logger.debug(msg)
             queue.processed_queue_items = process_queue_items(
                 mass_client=self._client,
                 queue_items=queue.queue_items,
