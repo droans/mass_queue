@@ -216,7 +216,7 @@ def parse_lrc_lyrics(lyrics: str) -> dict[float, str]:
             seconds_float = float(seconds)
         except ValueError, TypeError:
             return None
-        time_ts = minutes_int + seconds_float
+        time_ts = (minutes_int * 60) + seconds_float
         return (time_ts, lyrics or "")
 
     split_lyrics = lyrics.split("\n")
