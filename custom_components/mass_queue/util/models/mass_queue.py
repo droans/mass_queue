@@ -1,6 +1,7 @@
 """Models for Mass Queue controllers and components."""
 
 import re
+from typing import overload
 
 from music_assistant_models.enums import PlayerFeature, PlayerType  # noqa: TC002
 from music_assistant_models.player import Player  # noqa: TC002
@@ -64,6 +65,12 @@ class MediaURI(BaseModel):
         """Return the provider."""
         _, media_path = self.uri.split("://")
         return media_path.split("/")[-1]
+
+
+class MediaURIWithDomain(MediaURI):
+    """Media URI with Domain added."""
+
+    domain: str
 
 
 class ControllerPlayer(BaseModel, arbitrary_types_allowed=True):
@@ -156,9 +163,46 @@ class QueueInfoResponse(BaseModel):
     smart_shuffle_active: bool
 
 
-def generate_media_uri(*, provider: str, media_type: str, item_id: str) -> MediaURI:
+@overload
+def generate_media_uri(
+    *,
+    provider: str,
+    media_type: str,
+    item_id: str,
+    domain: str,
+) -> MediaURIWithDomain: ...
+
+
+@overload
+def generate_media_uri(
+    *,
+    provider: str,
+    media_type: str,
+    item_id: str,
+) -> MediaURI: ...
+
+
+@overload
+def generate_media_uri(
+    *,
+    provider: str,
+    media_type: str,
+    item_id: str,
+    domain: None,
+) -> MediaURI: ...
+
+
+def generate_media_uri(
+    *,
+    provider: str,
+    media_type: str,
+    item_id: str,
+    domain: str | None = None,
+) -> MediaURI | MediaURIWithDomain:
     """Generate a MediaURI from the media parts."""
     uri = f"{provider}://{media_type}/{item_id}"
+    if domain:
+        return MediaURIWithDomain(uri=uri, domain=domain)
     return MediaURI(uri=uri)
 
 

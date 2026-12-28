@@ -3,6 +3,7 @@
 import logging
 from typing import TYPE_CHECKING, cast
 
+from homeassistant.exceptions import ServiceValidationError
 from music_assistant_models.errors import InvalidProviderURI, MediaNotFoundError, MusicAssistantError
 from music_assistant_models.media_items import (
     Album,
@@ -15,7 +16,7 @@ from music_assistant_models.media_items import (
 )
 
 from custom_components.mass_queue.const import ATTR_POSITION, ImageSize, LyricsType
-from custom_components.mass_queue.util.models.mass_queue import MediaURI, TrackLyrics
+from custom_components.mass_queue.util.models.mass_queue import MediaURI, MediaURIWithDomain, TrackLyrics
 
 from .images import get_image_url_or_proxy
 from .models.media_item import PlaylistItem, PodcastEpisodeItem, QueueItemRecord, TrackItem
@@ -318,3 +319,22 @@ async def get_lyrics_for_track(
     if lyrics_type == LyricsType.LRC_LYRICS:
         return TrackLyrics(lrc_lyrics=lrc_lyrics)
     return TrackLyrics(lyrics=lyrics, lrc_lyrics=lrc_lyrics)
+
+
+def generate_media_uri_with_domain(
+    *,
+    client: MusicAssistantClient,
+    uri: str,
+    return_assumed_if_not_found: bool = False,
+) -> MediaURIWithDomain:
+    """Generate a media URI with the domain included."""
+    initial_uri = MediaURI(uri=uri)
+    provider = client.get_provider(provider_instance_or_domain=initial_uri.provider)
+    if not provider:
+        if not return_assumed_if_not_found:
+            msg = f"Cannot find domain for provider {initial_uri.provider}!"
+            raise ServiceValidationError(msg)
+        """Cannot find provider and params allow assuming."""
+        assumed_domain = initial_uri.provider.split("-")[0]
+        return MediaURIWithDomain(uri=initial_uri.uri, domain=assumed_domain)
+    return MediaURIWithDomain(uri=initial_uri.uri, domain=provider.domain)
