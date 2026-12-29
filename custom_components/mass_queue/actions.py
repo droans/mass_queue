@@ -14,8 +14,6 @@ from music_assistant_models.media_items import (
     Track,
 )
 
-from custom_components.mass_queue.util.providers import get_proper_provider_uri
-
 from .const import (
     ATTR_MEDIA_CONTENT_ID,
     ATTR_QUEUE_ID,
@@ -40,6 +38,7 @@ from .util.models.media_item import (
     RecommendationItem,
     RecommendationList,
 )
+from .util.providers import get_proper_provider_uri
 from .util.validation import ensure_entity_exists, ensure_image_size
 
 if TYPE_CHECKING:
