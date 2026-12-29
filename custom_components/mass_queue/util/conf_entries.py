@@ -1,11 +1,12 @@
 """Functions related to interacting with config entries and data."""
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import async_get_hass, callback
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.mass_queue.const import DOMAIN, MASS_DOMAIN, ControlEntityTranslationKeys
@@ -13,6 +14,7 @@ from custom_components.mass_queue.const import DOMAIN, MASS_DOMAIN, ControlEntit
 from .models.mass_queue import PlayerControlEntities
 
 if TYPE_CHECKING:
+    from homeassistant.helpers.device_registry import DeviceEntry
     from homeassistant.helpers.entity_registry import RegistryEntry
 
 logger = logging.getLogger(__name__)
@@ -58,9 +60,7 @@ def get_music_assistant_config_entry_id_for_entity(entity_id: str) -> str:
     """Get the Music Assistant config entry ID for the passed entity ID."""
     msg = f"Getting Music Assistant config entry ID for {entity_id}"
     logger.debug(msg)
-    hass = async_get_hass()
-    registry = er.async_get(hass)
-    entry = registry.async_get(entity_id)
+    entry = get_entity_registry_entry(entity_id)
     if not entry:
         msg = f"Couldn't find Music Assistant entry for {entity_id}"
         raise ServiceValidationError(msg)
@@ -113,7 +113,7 @@ def get_control_entities(entity_id: str) -> PlayerControlEntities:
     """Get the control entities for a player via its entity ID."""
     hass = async_get_hass()
     registry = er.async_get(hass)
-    entry = registry.async_get(entity_id)
+    entry = get_entity_registry_entry(entity_id)
     if not entry:
         return PlayerControlEntities()
     device_id = entry.device_id
@@ -131,3 +131,17 @@ def get_control_entities(entity_id: str) -> PlayerControlEntities:
         night_mode=find_control_entity(entries, ControlEntityTranslationKeys.NIGHT_MODE),
         speech_enhancement=find_control_entity(entries, ControlEntityTranslationKeys.SPEECH_ENHANCEMENT),
     )
+
+
+def get_entity_registry_entry(entity_id: str) -> RegistryEntry | None:
+    """Get a registry entry for an entity."""
+    hass = async_get_hass()
+    registry = er.async_get(hass)
+    return registry.async_get(entity_id)
+
+
+def get_device_registry_entry(device_id: str) -> DeviceEntry | None:
+    """Get an entry for a device."""
+    hass = async_get_hass()
+    device_registry = dr.async_get(hass)
+    return cast("DeviceEntry | None", device_registry.async_get(device_id))

@@ -598,6 +598,16 @@
           "description": "Music Assistant username used for this request."
         }
       }
+    },
+    "get_player": {
+      "name": "Get Player",
+      "description": "Retrieve the details for a single player.",
+      "fields": {
+        "entity": {
+          "name": "Entity",
+          "description": "Music Assistant Media Player Entity."
+        }
+      }
     }
   }
 }

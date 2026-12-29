@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
-    from custom_components.mass_queue.util.models.mass_queue import ImagePalette
+    from .util.models.mass_queue import ImagePalette
 
 logger = logging.getLogger(__name__)
 

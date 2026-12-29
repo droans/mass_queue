@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, Literal, overload
 from homeassistant.core import callback
 from homeassistant.exceptions import ServiceValidationError
 from music_assistant_models.enums import ImageType, MediaType
+from music_assistant_models.errors import PlayerUnavailableError
 from music_assistant_models.media_items import (
     Album,
     Artist,
@@ -13,8 +14,6 @@ from music_assistant_models.media_items import (
     ItemMapping,
     Track,
 )
-
-from custom_components.mass_queue.util.providers import get_proper_provider_uri
 
 from .const import (
     ATTR_MEDIA_CONTENT_ID,
@@ -28,6 +27,7 @@ from .const import (
     RequireFunctions,
 )
 from .controller import MassQueueController
+from .util.conf_entries import get_entity_registry_entry
 from .util.images import get_image, resize_queue_images
 from .util.media_items import (
     get_lyrics_for_media_uri,
@@ -40,6 +40,7 @@ from .util.models.media_item import (
     RecommendationItem,
     RecommendationList,
 )
+from .util.providers import get_proper_provider_uri
 from .util.validation import ensure_entity_exists, ensure_image_size
 
 if TYPE_CHECKING:
@@ -50,6 +51,7 @@ if TYPE_CHECKING:
         Playlist,
         Podcast,
     )
+    from music_assistant_models.player import Player
 
     from .util.models.media_item import (
         PlaylistItem,
@@ -732,6 +734,21 @@ class MassQueueActions:
             lyrics_type=lyrics_type,
             username=username,
         )
+
+    def get_player(self, *, entity_id: str) -> Player:
+        """Return the details for a single player."""
+        msg = f"Getting player details for {entity_id}"
+        logger.debug(msg)
+        entry = get_entity_registry_entry(entity_id)
+        if not entry:
+            msg = f"Cannot find entry for player with entity ID {entity_id}!"
+            raise ServiceValidationError(msg)
+        player_id = entry.unique_id
+        player = self._client.players.get(player_id)
+        if not player:
+            msg = f"No player found with ID {player_id} (entity ID: {entity_id})"
+            raise PlayerUnavailableError(msg)
+        return player
 
 
 @callback

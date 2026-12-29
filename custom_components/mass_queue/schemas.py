@@ -146,3 +146,4 @@ SCHEMA_ACTION_SET_GROUP_VOLUME = vol.Schema(
         vol.Required(ATTR_VOLUME_LEVEL): int,
     },
 )
+SCHEMA_ACTION_GET_PLAYER = vol.Schema(REQUIRE_ENTITY_ID_SCHEMA)

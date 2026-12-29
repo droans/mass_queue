@@ -156,6 +156,15 @@ parsed_lyrics: dict[float, str] | None
 ```
 </details>
 
+<details id="mass_queue-get_player">
+<summary>`mass_queue.get_player`</summary>
+
+```yaml
+Player
+```
+</details>
+
+
 ## Websocket Response Schemas
 
 <details id="mass-queue-get-info">
@@ -310,6 +319,12 @@ See [music_assistant_models.media_items.Playlist](https://github.com/music-assis
 <summary>Podcast</summary>
 
 See [music_assistant_models.media_items.Podcast](https://github.com/music-assistant/models/blob/cc8b8f4c8302a4dfef51c4b8775aec3188ee1f88/music_assistant_models/media_items/media_item.py#L476)
+</details>
+
+<details id="Player">
+<summary>Player</summary>
+
+See [music_assistant_models.players.Player](https://github.com/music-assistant/models/blob/ce60c69e3b5e32ca6952e65c323ae2134ace3a7e/music_assistant_models/player.py#L370)
 </details>
 
 
