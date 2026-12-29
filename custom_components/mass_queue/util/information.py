@@ -3,13 +3,13 @@
 from typing import TYPE_CHECKING, cast
 
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
 
 from custom_components.mass_queue.const import ATTR_QUEUE_ID
 
 from .conf_entries import (
     get_control_entities,
+    get_device_registry_entry,
+    get_entity_registry_entry,
     get_mass_queue_entry_for_entity,
     get_music_assistant_config_entry_id_for_entity,
 )
@@ -36,15 +36,13 @@ def get_entity_info(hass: HomeAssistant, entity_id: str) -> EntityInfoResponse:
     if not state:
         msg = f"Could not find any entities matching {entity_id}!"
         raise ServiceValidationError(msg)
-    device_registry = dr.async_get(hass)
-    entity_registry = er.async_get(hass)
-    entity = entity_registry.async_get(entity_id)
+    entity = get_entity_registry_entry(entity_id)
     assert entity
     dev_id = entity.device_id
     if not dev_id:
         msg = f"Could not find device for entity {entity_id}!"
         raise ServiceValidationError(msg)
-    dev = cast("DeviceEntry", device_registry.async_get(dev_id))
+    dev = cast("DeviceEntry", get_device_registry_entry(dev_id))
     assert dev
     identifiers = dev.identifiers
     player_id = [_id[1] for _id in identifiers if _id[0] == "music_assistant"][0]
