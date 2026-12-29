@@ -34,6 +34,7 @@ from .const import (
     SERVICE_GET_DYNAMIC_PLAYLIST,
     SERVICE_GET_DYNAMIC_PLAYLIST_TRACKS,
     SERVICE_GET_GROUP_VOLUME,
+    SERVICE_GET_PLAYER,
     SERVICE_GET_PLAYLIST,
     SERVICE_GET_PLAYLIST_TRACKS,
     SERVICE_GET_PODCAST,
@@ -67,6 +68,7 @@ from .schemas import (
     SCHEMA_ACTION_GET_DYNAMIC_PLAYLIST,
     SCHEMA_ACTION_GET_DYNAMIC_PLAYLIST_TRACKS,
     SCHEMA_ACTION_GET_GROUP_VOLUME,
+    SCHEMA_ACTION_GET_PLAYER,
     SCHEMA_ACTION_GET_PLAYLIST,
     SCHEMA_ACTION_GET_PLAYLIST_TRACKS,
     SCHEMA_ACTION_GET_PODCAST,
@@ -311,6 +313,13 @@ def register_actions(hass) -> None:
         SERVICE_GET_TRACK_LYRICS,
         get_track_lyrics,
         schema=SCHEMA_ACTION_GET_TRACK_LYRICS,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_PLAYER,
+        get_player,
+        schema=SCHEMA_ACTION_GET_PLAYER,
         supports_response=SupportsResponse.ONLY,
     )
 
@@ -668,3 +677,11 @@ async def get_track_lyrics(call: ServiceCall) -> dict:
     actions = get_actions_controller(config_entry_id=config_entry_id)
     result = await actions.get_lyrics_for_track_uri(track_uri=uri, lyrics_type=used_lyrics_type, username=username)
     return result.model_dump()
+
+
+async def get_player(call: ServiceCall) -> dict:
+    """Get the details for a player."""
+    entity_id = ensure_entity_id(call)
+    actions = get_actions_controller(entity_id=entity_id)
+    result = actions.get_player(entity_id=entity_id)
+    return result.to_dict()

@@ -9,6 +9,7 @@
     "get_artist_tracks": { "service": "mdi:account-music"},
     "get_dynamic_playlist": { "service": "mdi:playlist-star"},
     "get_dynamic_playlist_tracks": { "service": "mdi:playlist-star"},
+    "get_player": { "service": "mdi:speaker"},
     "get_playlist": { "service": "mdi:playlist-music"},
     "get_playlist_tracks": { "service": "mdi:playlist-music"},
     "get_podcast": { "service": "mdi:podcast"},

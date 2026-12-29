@@ -158,6 +158,17 @@ media_player.music_assistant_speaker:
 </details>
 
 <details>
+<summary>Player Actions</summary>
+
+`mass_queue.get_player`: Returns the details for a player.
+
+| Parameter | Type | Required | Default | Description                   |
+|-----------|------|----------|---------|-------------------------------|
+| `entity`  | str  | Yes      | n/a     | Music Assistant player entity |
+
+</details>
+
+<details>
 <summary>Collection Actions</summary>
 
 `mass_queue.get_recommendations`: Get recommendations from your music providers.

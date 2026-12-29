@@ -31,6 +31,7 @@ SERVICE_UNFAVORITE_CURRENT_ITEM = "unfavorite_current_item"
 SERVICE_GET_GROUP_VOLUME = "get_group_volume"
 SERVICE_SET_GROUP_VOLUME = "set_group_volume"
 SERVICE_SKIP = "skip"
+SERVICE_GET_PLAYER = "get_player"
 
 # Album Services
 SERVICE_GET_ALBUM = "get_album"

@@ -831,3 +831,13 @@ get_track_lyrics:
               value: "lrc_lyrics"
             - label: All
               value: "all"
+get_player:
+  fields:
+    entity:
+      name: Entity
+      description: Music Assistant Media Player Entity
+      required: true
+      selector:
+        entity:
+          domain: media_player
+          integration: music_assistant
