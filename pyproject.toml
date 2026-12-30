@@ -1,7 +1,7 @@
 [project]
-name = "mass-queue2"
-version = "0.1.0"
-description = "Add your description here"
+name = "mass-queue"
+version = "1.0.0"
+description = "Music Assistant Queue Actions"
 readme = "README.md"
 authors = [{ name = "Michael Carroll", email = "mjoecarroll@gmail.com" }]
 requires-python = ">=3.14.10"

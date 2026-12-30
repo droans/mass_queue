@@ -8,11 +8,12 @@ from aiohttp import ClientTimeout, web
 from homeassistant.components.http import KEY_AUTHENTICATED, HomeAssistantView
 from homeassistant.helpers import aiohttp_client
 
-from .conf_entries import get_mass_queue_config_entry
-from .const import ATTR_TOKEN, DOWNLOAD_IMAGE_TIMEOUT
+from .const import ATTR_IMAGE_SIZE, ATTR_TOKEN, DOWNLOAD_IMAGE_TIMEOUT
+from .util.conf_entries import get_mass_queue_config_entry
+from .util.images import get_image_url_for_media_item
+from .util.models.mass_queue import ProxiedImage
 
 if TYPE_CHECKING:
-    from aiohttp import ClientResponse
     from homeassistant.core import HomeAssistant
 
     from . import MusicAssistantQueueEntryData
@@ -46,28 +47,44 @@ class MediaImageView(HomeAssistantView):
         )
         if not authenticated:
             raise web.HTTPUnauthorized
+        image_size = request.query.get(ATTR_IMAGE_SIZE)
         msg = f"Got request to proxy image for media URI {media_item_uri}"
+        msg = msg + f" size: {image_size}" if image_size else msg
         logger.debug(msg)
         client = config_entry_data.mass
         media_item = await client.music.get_item_by_uri(uri=media_item_uri)
-        media_image_url = client.get_media_item_image_url(item=media_item)
+        media_image_url = get_image_url_for_media_item(
+            client=client,
+            media_item=media_item,
+            size=image_size,
+        )
+        logger.debug(msg)
         if not media_image_url:
             msg = f"Cannot find media image for URI {media_item_uri}!"
             logger.error(msg)
             raise web.HTTPNotFound
-        image = await download_image(hass=self.hass, url=media_image_url)
-        content_type = image.content_type
-        content_length = image.content_length or image.content.total_bytes
+        msg = f"Got image URL: {media_image_url}"
+        logger.debug(msg)
+        image = cast("ProxiedImage", await download_image(hass=self.hass, url=media_image_url))
         return web.Response(
-            content_type=content_type,
-            body=image.content,
-            headers={"Content-Length": str(content_length)},
+            content_type=image.content_type,
+            body=image.body,
+            headers={"Content-Length": str(image.content_length)},
         )
 
 
 @cached(ttl=14400)  # 4 hours
-async def download_image(hass: HomeAssistant, url: str) -> ClientResponse:
+async def download_image(hass: HomeAssistant, url: str) -> ProxiedImage:
     """Download a single image."""
     timeout = ClientTimeout(total=DOWNLOAD_IMAGE_TIMEOUT)
     session = aiohttp_client.async_get_clientsession(hass)
-    return await session.get(url, timeout=timeout)
+    image = await session.get(url, timeout=timeout)
+    image.raise_for_status()
+    content_type = image.content_type
+    content_length = image.content_length or image.content.total_bytes
+    body = await image.content.read()
+    return ProxiedImage(
+        content_length=content_length,
+        content_type=content_type,
+        body=body,
+    )

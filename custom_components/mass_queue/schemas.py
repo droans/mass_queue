@@ -1,143 +1,149 @@
 """Actions and component schemas."""
 
 import voluptuous as vol
-from homeassistant.helpers import config_validation as cv
 
 from .const import (
     ATTR_COMMAND,
     ATTR_CONFIG_ENTRY_ID,
     ATTR_DATA,
-    ATTR_DURATION,
-    ATTR_ENABLED,
-    ATTR_FAVORITE,
+    ATTR_IMAGE_SIZE,
     ATTR_LIMIT,
     ATTR_LIMIT_AFTER,
     ATTR_LIMIT_BEFORE,
-    ATTR_LOCAL_IMAGE_ENCODED,
-    ATTR_MEDIA_ALBUM_NAME,
-    ATTR_MEDIA_ARTIST,
-    ATTR_MEDIA_CONTENT_ID,
-    ATTR_MEDIA_IMAGE,
-    ATTR_MEDIA_TITLE,
+    ATTR_LYRICS_TYPE,
     ATTR_OFFSET,
     ATTR_PLAYER_ENTITY,
     ATTR_PLAYLIST_ID,
-    ATTR_POSITION,
     ATTR_POSITIONS_TO_REMOVE,
     ATTR_PROVIDERS,
     ATTR_QUEUE_ITEM_ID,
-    ATTR_QUEUE_ITEMS,
     ATTR_SKIP_SECONDS,
     ATTR_URI,
+    ATTR_USERNAME,
     ATTR_VOLUME_LEVEL,
 )
+
+REQUIRE_CONFIG_ENTRY_ID_SCHEMA = {vol.Required(ATTR_CONFIG_ENTRY_ID): str}
+REQUIRE_ENTITY_ID_SCHEMA = {vol.Required(ATTR_PLAYER_ENTITY): str}
+REQUIRE_URI_SCHEMA = {vol.Required(ATTR_URI): str}
+REQUIRE_QUEUE_ITEM_ID_SCHEMA = {vol.Required(ATTR_QUEUE_ITEM_ID): str}
+
+OPTIONAL_USERNAME_SCHEMA = {vol.Optional(ATTR_USERNAME): str}
+OPTIONAL_IMAGE_SIZE_SCHEMA = {vol.Optional(ATTR_IMAGE_SIZE): str}
+
+USE_QUEUE_ITEM_SCHEMA = {
+    **REQUIRE_ENTITY_ID_SCHEMA,
+    **OPTIONAL_USERNAME_SCHEMA,
+    **REQUIRE_QUEUE_ITEM_ID_SCHEMA,
+}
+
+GET_RAW_MEDIA_SCHEMA = {
+    **REQUIRE_CONFIG_ENTRY_ID_SCHEMA,
+    **REQUIRE_URI_SCHEMA,
+}
+GET_RAW_MEDIA_WITH_USERNAME_SCHEMA = {
+    **GET_RAW_MEDIA_SCHEMA,
+    **OPTIONAL_USERNAME_SCHEMA,
+}
+GET_MEDIA_ITEMS_SCHEMA = {
+    **GET_RAW_MEDIA_SCHEMA,
+    **OPTIONAL_IMAGE_SIZE_SCHEMA,
+}
+GET_MEDIA_ITEMS_WITH_USERNAME_SCHEMA = {
+    **GET_MEDIA_ITEMS_SCHEMA,
+    **OPTIONAL_USERNAME_SCHEMA,
+}
 
 """Action request schemas."""
 
 """Generic Music Assistant actions"""
-SEND_COMMAND_SERVICE_SCHEMA = vol.Schema(
+SCHEMA_ACTION_SEND_COMMAND = vol.Schema(
     {
+        **REQUIRE_CONFIG_ENTRY_ID_SCHEMA,
         vol.Required(ATTR_COMMAND): str,
         vol.Optional(ATTR_DATA, default={}): dict,
-        vol.Required(ATTR_CONFIG_ENTRY_ID): str,
-    },
-)
-GET_RECOMMENDATIONS_SERVICE_SCHEMA = vol.Schema(
-    {
-        vol.Required(ATTR_PLAYER_ENTITY): str,
-        vol.Optional(ATTR_PROVIDERS): [str],
-    },
-)
-SERVICE_SCHEMA_PLAYER_ONLY = vol.Schema(
-    {
-        vol.Required(ATTR_PLAYER_ENTITY): str,
-    },
-)
-SERVICE_SCHEMA_URI_WITH_CONFIG = vol.Schema(
-    {
-        vol.Required(ATTR_CONFIG_ENTRY_ID): str,
-        vol.Required(ATTR_URI): str,
     },
 )
 
 """Media Actions"""
-TRACK_ITEM_SCHEMA = vol.Schema(
+SCHEMA_ACTION_GET_ALBUM = vol.Schema(GET_RAW_MEDIA_WITH_USERNAME_SCHEMA)
+SCHEMA_ACTION_GET_ALBUM_TRACKS = vol.Schema(GET_MEDIA_ITEMS_WITH_USERNAME_SCHEMA)
+SCHEMA_ACTION_GET_ARTIST = vol.Schema(GET_RAW_MEDIA_WITH_USERNAME_SCHEMA)
+SCHEMA_ACTION_GET_ARTIST_ALBUMS = vol.Schema(GET_RAW_MEDIA_WITH_USERNAME_SCHEMA)
+SCHEMA_ACTION_GET_ARTIST_TOP_ALBUMS = vol.Schema(GET_RAW_MEDIA_SCHEMA)
+SCHEMA_ACTION_GET_ARTIST_TOP_TRACKS = vol.Schema(GET_MEDIA_ITEMS_SCHEMA)
+SCHEMA_ACTION_GET_ARTIST_TRACKS = vol.Schema(GET_MEDIA_ITEMS_WITH_USERNAME_SCHEMA)
+SCHEMA_ACTION_GET_DYNAMIC_PLAYLIST = vol.Schema(GET_RAW_MEDIA_WITH_USERNAME_SCHEMA)
+SCHEMA_ACTION_GET_DYNAMIC_PLAYLIST_TRACKS = vol.Schema(GET_MEDIA_ITEMS_WITH_USERNAME_SCHEMA)
+SCHEMA_ACTION_GET_PLAYLIST = vol.Schema(GET_RAW_MEDIA_WITH_USERNAME_SCHEMA)
+SCHEMA_ACTION_GET_PLAYLIST_TRACKS = vol.Schema(GET_MEDIA_ITEMS_WITH_USERNAME_SCHEMA)
+SCHEMA_ACTION_GET_PODCAST = vol.Schema(GET_RAW_MEDIA_WITH_USERNAME_SCHEMA)
+SCHEMA_ACTION_GET_PODCAST_EPISODES = vol.Schema(GET_MEDIA_ITEMS_WITH_USERNAME_SCHEMA)
+SCHEMA_ACTION_GET_RECOMMENDATIONS = vol.Schema(
     {
-        vol.Required(ATTR_MEDIA_TITLE): str,
-        vol.Optional(ATTR_MEDIA_ALBUM_NAME): str,
-        vol.Optional(ATTR_MEDIA_ARTIST): str,
-        vol.Required(ATTR_MEDIA_CONTENT_ID): str,
-        vol.Required(ATTR_MEDIA_IMAGE): str,
-        vol.Required(ATTR_FAVORITE): bool,
-        vol.Required(ATTR_DURATION): vol.Any(int, None),
-        vol.Optional(ATTR_LOCAL_IMAGE_ENCODED): str,
-        vol.Optional(ATTR_POSITION): str,
+        **REQUIRE_ENTITY_ID_SCHEMA,
+        **OPTIONAL_USERNAME_SCHEMA,
+        **OPTIONAL_IMAGE_SIZE_SCHEMA,
+        vol.Optional(ATTR_PROVIDERS): [str],
     },
 )
-REMOVE_PLAYLIST_TRACKS_SERVICE_SCHEMA = vol.Schema(
+SCHEMA_ACTION_GET_SIMILAR_ARTISTS = vol.Schema(GET_RAW_MEDIA_SCHEMA)
+SCHEMA_ACTION_GET_SIMILAR_TRACKS = vol.Schema(GET_MEDIA_ITEMS_SCHEMA)
+SCHEMA_ACTION_GET_TRACK_LYRICS = vol.Schema(
     {
-        vol.Required(ATTR_CONFIG_ENTRY_ID): str,
+        **REQUIRE_CONFIG_ENTRY_ID_SCHEMA,
+        **REQUIRE_URI_SCHEMA,
+        **OPTIONAL_USERNAME_SCHEMA,
+        vol.Optional(ATTR_LYRICS_TYPE): str,
+    },
+)
+SCHEMA_ACTION_REMOVE_PLAYLIST_TRACKS = vol.Schema(
+    {
+        **REQUIRE_CONFIG_ENTRY_ID_SCHEMA,
+        **OPTIONAL_USERNAME_SCHEMA,
         vol.Required(ATTR_PLAYLIST_ID): vol.Any(int, str),
         vol.Required(ATTR_POSITIONS_TO_REMOVE): vol.Any(int, [int], str, [str]),
     },
 )
 
-# Queue Actions
-
-QUEUE_ITEM_SCHEMA = vol.Schema(
+"""Queue Actions"""
+SCHEMA_ACTION_CLEAR_QUEUE_FROM_HERE = vol.Schema(
     {
-        vol.Required(ATTR_QUEUE_ITEM_ID): str,
-        vol.Required(ATTR_MEDIA_TITLE): str,
-        vol.Required(ATTR_MEDIA_ALBUM_NAME): str,
-        vol.Required(ATTR_MEDIA_ARTIST): str,
-        vol.Required(ATTR_MEDIA_CONTENT_ID): str,
-        vol.Required(ATTR_MEDIA_IMAGE): str,
-        vol.Required(ATTR_FAVORITE): bool,
-        vol.Optional(ATTR_LOCAL_IMAGE_ENCODED): str,
+        **REQUIRE_ENTITY_ID_SCHEMA,
+        **OPTIONAL_USERNAME_SCHEMA,
     },
 )
-QUEUE_DETAILS_SCHEMA = vol.Schema(
+SCHEMA_ACTION_GET_QUEUE_ITEMS = vol.Schema(
     {
-        vol.Required(ATTR_QUEUE_ITEMS): vol.All(
-            cv.ensure_list,
-            [vol.Schema(QUEUE_ITEM_SCHEMA)],
-        ),
-    },
-)
-QUEUE_ITEMS_SERVICE_SCHEMA = vol.Schema(
-    {
-        vol.Required(ATTR_PLAYER_ENTITY): str,
+        **REQUIRE_ENTITY_ID_SCHEMA,
+        **OPTIONAL_IMAGE_SIZE_SCHEMA,
         vol.Optional(ATTR_OFFSET): int,
         vol.Optional(ATTR_LIMIT): int,
         vol.Optional(ATTR_LIMIT_BEFORE): int,
         vol.Optional(ATTR_LIMIT_AFTER): int,
     },
 )
-SERVICE_SCHEMA_PLAYER_QUEUE_ITEM = vol.Schema(
+SCHEMA_ACTION_MOVE_QUEUE_ITEM_DOWN = vol.Schema(USE_QUEUE_ITEM_SCHEMA)
+SCHEMA_ACTION_MOVE_QUEUE_ITEM_NEXT = vol.Schema(USE_QUEUE_ITEM_SCHEMA)
+SCHEMA_ACTION_MOVE_QUEUE_ITEM_UP = vol.Schema(USE_QUEUE_ITEM_SCHEMA)
+SCHEMA_ACTION_PLAY_QUEUE_ITEM = vol.Schema(USE_QUEUE_ITEM_SCHEMA)
+SCHEMA_ACTION_REMOVE_QUEUE_ITEM = vol.Schema(USE_QUEUE_ITEM_SCHEMA)
+SCHEMA_ACTION_SKIP = vol.Schema(
     {
-        vol.Required(ATTR_PLAYER_ENTITY): str,
-        vol.Required(ATTR_QUEUE_ITEM_ID): str,
-    },
-)
-
-"""Player Actions"""
-PLAYER_SKIP_SERVICE_SCHEMA = vol.Schema(
-    {
-        vol.Required(ATTR_PLAYER_ENTITY): str,
+        **REQUIRE_ENTITY_ID_SCHEMA,
+        **OPTIONAL_USERNAME_SCHEMA,
         vol.Required(ATTR_SKIP_SECONDS): int,
     },
 )
-SET_GROUP_VOLUME_SERVICE_SCHEMA = vol.Schema(
+SCHEMA_ACTION_UNFAVORITE_CURRENT_ITEM = vol.Schema(REQUIRE_ENTITY_ID_SCHEMA)
+
+
+"""Player Actions"""
+SCHEMA_ACTION_GET_GROUP_VOLUME = vol.Schema(REQUIRE_ENTITY_ID_SCHEMA)
+SCHEMA_ACTION_SET_GROUP_VOLUME = vol.Schema(
     {
-        vol.Required(ATTR_PLAYER_ENTITY): str,
+        **REQUIRE_ENTITY_ID_SCHEMA,
         vol.Required(ATTR_VOLUME_LEVEL): int,
     },
 )
-SERVICE_SCHEMA_ENABLED_WITH_PLAYER = vol.Schema(
-    {
-        vol.Required(ATTR_PLAYER_ENTITY): str,
-        vol.Required(ATTR_ENABLED): bool,
-    },
-)
-
-"""Component response schemas."""
+SCHEMA_ACTION_GET_PLAYER = vol.Schema(REQUIRE_ENTITY_ID_SCHEMA)
