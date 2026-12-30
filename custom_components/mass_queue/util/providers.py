@@ -1,5 +1,6 @@
 """Utilities for providers."""
 
+import logging
 from typing import TYPE_CHECKING, Literal, overload
 
 from homeassistant.exceptions import ServiceValidationError
@@ -9,11 +10,13 @@ from music_assistant_models.media_items import ItemMapping
 from custom_components.mass_queue.const import SKIP_REMAP_PROVIDER_DOMAINS, RequireFunctions
 
 from .media_items import generate_media_uri_with_domain
-from .models.mass_queue import MediaURIWithDomain
+from .models.mass_queue import MediaURIWithDomain, generate_media_uri
 
 if TYPE_CHECKING:
     from music_assistant_client import MusicAssistantClient
     from music_assistant_models.enums import ProviderFeature
+
+logger = logging.getLogger(__name__)
 
 
 def get_provider_features(
@@ -192,6 +195,8 @@ async def get_proper_provider_uri(
         uri=uri,
         return_assumed_if_not_found=not raise_if_missing,
     )
+    msg = f"Initial URI: {initial_uri}"
+    logger.debug(msg)
     try:
         media_item = await client.music.get_item_by_uri(uri=uri)
     except Exception as e:
@@ -220,9 +225,15 @@ async def get_proper_provider_uri(
             functions=require_functions,
         )
     ]
+    msg = f"Found {len(proper_mappings)} mappings"
+    logger.debug(msg)
     if preferred_domain:
         preferred_mappings = [mapping for mapping in mappings if mapping.provider_domain == preferred_domain]
         if preferred_mappings:
+            msg = f"Found {len(preferred_mappings)} that match preference."
+            logger.debug(msg)
+            msg = f"Using Mapping: {preferred_mappings[0]}"
+            logger.debug(msg)
             return MediaURIWithDomain(
                 uri=uri,
                 domain=preferred_mappings[0].provider_domain,
@@ -231,8 +242,15 @@ async def get_proper_provider_uri(
         if raise_if_missing:
             msg = f"Could not find any acceptable mappings for URI {uri}!"
             raise InvalidProviderID(msg)
+        logger.info("Could not find any proper mappings - returning original.")
         return initial_uri
-    return MediaURIWithDomain(
-        uri=uri,
-        domain=proper_mappings[0].provider_domain,
+    mapping = proper_mappings[0]
+    result = generate_media_uri(
+        provider=mapping.provider_instance,
+        media_type=media_item.media_type,
+        item_id=mapping.item_id,
+        domain=mapping.provider_domain,
     )
+    msg = f"Final URI: {result}"
+    logger.debug(msg)
+    return result
