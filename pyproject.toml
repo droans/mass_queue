@@ -1,6 +1,6 @@
 [project]
 name = "mass-queue"
-version = "1.0.0"
+version = "1.1.0"
 description = "Music Assistant Queue Actions"
 readme = "README.md"
 authors = [{ name = "Michael Carroll", email = "mjoecarroll@gmail.com" }]
