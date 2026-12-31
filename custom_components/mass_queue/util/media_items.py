@@ -244,6 +244,7 @@ def process_queue_item(
         media_content_id=media_content_id or "",
         media_image=image or "",
         favorite=favorite,
+        duration=queue_item.duration,
     )
 
 
