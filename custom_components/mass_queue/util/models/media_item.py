@@ -10,6 +10,7 @@ class BaseMediaItem(BaseModel):
     media_title: str
     media_content_id: str
     duration: int | None
+    available: bool
     favorite: bool = False
 
 
