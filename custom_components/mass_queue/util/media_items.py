@@ -131,6 +131,7 @@ def process_podcast_episode(
         media_image=image,
         favorite=favorite,
         release_date=release_date,
+        available=podcast_episode.available,
     )
 
 
@@ -190,6 +191,7 @@ def process_track_item(
         favorite=favorite,
         media_album_name=media_album_name,
         media_artist=artists,
+        available=track_item.available,
     )
 
 
@@ -244,6 +246,8 @@ def process_queue_item(
         media_content_id=media_content_id or "",
         media_image=image or "",
         favorite=favorite,
+        available=queue_item.available,
+        duration=queue_item.duration,
     )
 
 

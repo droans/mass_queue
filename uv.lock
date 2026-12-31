@@ -1415,7 +1415,7 @@ requires-dist = [
     { name = "aiocache", specifier = ">=0.12.3" },
     { name = "homeassistant", specifier = "==2026.11.3" },
     { name = "music-assistant-client", specifier = "==1.10.0" },
-    { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "pydantic", specifier = "==2.14.4" },
 ]
 
 [package.metadata.requires-dev]

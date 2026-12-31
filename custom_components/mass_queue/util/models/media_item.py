@@ -9,26 +9,24 @@ class BaseMediaItem(BaseModel):
 
     media_title: str
     media_content_id: str
-    duration: int
-    media_image: str | None
+    duration: int | None
+    available: bool
     favorite: bool = False
 
 
-class QueueItemRecord(BaseModel):
+class QueueItemRecord(BaseMediaItem):
     """Model for a queue item returned."""
 
     queue_item_id: str
-    media_title: str
     media_album_name: str
     media_artist: str
-    media_content_id: str
     media_image: str
-    favorite: bool = False
 
 
 class TrackItem(BaseMediaItem):
     """Model for a single track."""
 
+    media_image: str | None
     media_album_name: str | None
     media_artist: str
 
@@ -36,6 +34,7 @@ class TrackItem(BaseMediaItem):
 class PodcastEpisodeItem(BaseMediaItem):
     """Model for a single podcast episode."""
 
+    media_image: str | None
     release_date: str
 
 
